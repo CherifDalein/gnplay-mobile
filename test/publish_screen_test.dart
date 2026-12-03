@@ -405,7 +405,8 @@ void main() {
   testWidgets('fichier trop lourd refusé dès la sélection', (tester) async {
     usePhoneScreen(tester);
     final api = UploadApi();
-    final big = PlatformFile(name: 'film.mov', size: maxUploadBytes + 1);
+    // Exactement 2 Go : déjà refusé par le backend (colonne `Integer`).
+    final big = PlatformFile(name: 'film.mov', size: 2 * 1024 * 1024 * 1024);
     await tester.pumpWidget(publishApp(api, file: big));
     await tester.pump();
     await tester.tap(find.text('Choisir une vidéo'));

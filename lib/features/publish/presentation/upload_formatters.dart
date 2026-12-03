@@ -6,8 +6,9 @@ const _ko = 1024;
 const _mo = 1024 * 1024;
 const _go = 1024 * 1024 * 1024;
 
-/// Taille maximale acceptée : au-delà, `upload/init` échoue côté serveur.
-const maxUploadBytes = 2 * _go;
+/// Taille maximale acceptée : `file_size` est stocké dans une colonne
+/// `Integer`, `upload/init` échoue au-delà de 2 147 483 647 octets.
+const maxUploadBytes = 2 * _go - 1;
 
 /// « 842 Mo », « 1,4 Go », « 512 Ko » (séparateur décimal français).
 String formatFileSize(int bytes) {

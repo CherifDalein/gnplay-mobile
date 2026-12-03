@@ -209,7 +209,7 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
   String? _validateFile(PlatformFile file) {
     if (file.size <= 0) return 'Ce fichier est vide.';
     if (file.size > maxUploadBytes) {
-      return 'La vidéo dépasse ${formatFileSize(maxUploadBytes)}. '
+      return 'La vidéo dépasse 2 Go. '
           'Choisissez un fichier plus léger.';
     }
     return null;
