@@ -100,11 +100,13 @@ final videoMutationControllerProvider =
       (ref) => VideoMutationController(ref),
     );
 
+/// Pas d'`autoDispose` : l'envoi doit survivre à la fermeture de l'écran
+/// Publier (lien hors des onglets, ex. une notification). Détruit, le
+/// contrôleur arrêtait l'envoi sans un mot.
 final videoUploadControllerProvider =
-    StateNotifierProvider.autoDispose<
-      VideoUploadController,
-      VideoUploadProgress
-    >((ref) => VideoUploadController(ref));
+    StateNotifierProvider<VideoUploadController, VideoUploadProgress>(
+      (ref) => VideoUploadController(ref),
+    );
 
 class VideoMutationState {
   const VideoMutationState({this.busyVideoIds = const {}});

@@ -312,6 +312,34 @@ void main() {
     await settleToast(tester);
   });
 
+  testWidgets('quitter l’écran Publier par un lien ne coupe pas l’envoi', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    final api = UploadApi()..putGate = Completer();
+    await tester.pumpWidget(publishApp(api));
+    await tester.pump();
+    await startFreeUpload(tester);
+    await tester.pump();
+    expect(find.text('Étape 3 sur 4 · Envoi'), findsOneWidget);
+
+    // Lien hors des onglets (ex. notification) : l'écran Publier disparaît.
+    GoRouter.of(tester.element(find.byType(PublishScreen))).go('/videos');
+    await pumpFor(tester, const Duration(seconds: 1));
+    expect(find.byType(PublishScreen), findsNothing);
+
+    api.putGate!.complete();
+    await pumpFor(tester, const Duration(milliseconds: 500));
+    expect(api.putParts..sort(), [1, 2, 3]);
+    expect(api.completedParts, hasLength(3));
+    expect(api.aborts, 0);
+
+    // De retour sur Publier, l'état de l'envoi est toujours là.
+    GoRouter.of(tester.element(find.text('page /videos'))).go('/publish');
+    await pumpFor(tester, const Duration(milliseconds: 300));
+    expect(find.text('Étape 4 sur 4 · Traitement'), findsOneWidget);
+  });
+
   testWidgets('un envoi interrompu reprend sans renvoyer les parties reçues', (
     tester,
   ) async {

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/design_system/gn_design_system.dart';
+import '../../../creator/presentation/providers/creator_content_provider.dart';
 import '../../../auth/domain/user_read.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../creator/presentation/widgets/creator_content_widgets.dart';
@@ -257,6 +258,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Future<void> _logout(BuildContext context) async {
+    // L'envoi en cours appartient au compte qu'on quitte.
+    ref.invalidate(videoUploadControllerProvider);
     await ref.read(authControllerProvider.notifier).logout();
     if (context.mounted) {
       context.go('/login');

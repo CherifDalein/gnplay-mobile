@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/locale/currency_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/utils/gn_formatters.dart';
 import '../../../../shared/widgets/design_system/gn_design_system.dart';
 import '../../../creator/domain/creator_dashboard.dart';
+import '../../../creator/domain/payout_request.dart';
 import '../../../creator/domain/wallet_ledger_entry.dart';
 import '../../../creator/presentation/providers/creator_dashboard_provider.dart';
 import '../../../creator/presentation/providers/creator_wallet_provider.dart';
+import '../../../creator/presentation/providers/payout_providers.dart';
 import '../../../creator/presentation/widgets/creator_content_widgets.dart';
 import '../widgets/topup_sheet.dart';
 
@@ -21,11 +24,14 @@ class EarningsScreen extends ConsumerStatefulWidget {
 
 class _EarningsScreenState extends ConsumerState<EarningsScreen> {
   bool _showTip = false;
+  bool _allPayouts = false;
 
   @override
   Widget build(BuildContext context) {
     final dashboardState = ref.watch(creatorDashboardProvider);
     final ledgerState = ref.watch(creatorWalletLedgerProvider);
+    final payoutsState = ref.watch(payoutsProvider);
+    final currency = ref.watch(userCurrencyProvider);
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
@@ -38,6 +44,7 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
             onRefresh: () async {
               ref.invalidate(creatorDashboardProvider);
               ref.invalidate(creatorWalletLedgerProvider);
+              ref.invalidate(payoutsProvider);
               await Future.wait([
                 ref
                     .read(creatorDashboardProvider.future)
@@ -45,6 +52,10 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                     .catchError((_) {}),
                 ref
                     .read(creatorWalletLedgerProvider.future)
+                    .then((_) {})
+                    .catchError((_) {}),
+                ref
+                    .read(payoutsProvider.future)
                     .then((_) {})
                     .catchError((_) {}),
               ]);
@@ -65,6 +76,7 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                   data: (dashboard) => [
                     _BalanceCards(
                       dashboard: dashboard,
+                      currency: currency,
                       onInfoTap: () => setState(() => _showTip = !_showTip),
                     ),
                     if (_showTip) ...[
@@ -116,6 +128,26 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                 ),
                 const SizedBox(height: 24),
                 Text(
+                  'Mes retraits',
+                  style: AppTextStyles.heading.copyWith(
+                    color: AppColors.text1,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                ...payoutsState.when(
+                  data: (payouts) => _payoutRows(payouts, currency),
+                  loading: () => const [GnLoadingState(topPadding: 20)],
+                  error: (error, _) => [
+                    GnAsyncError(
+                      message: friendlyErrorMessage(error),
+                      topPadding: 16,
+                      onRetry: () => ref.invalidate(payoutsProvider),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Text(
                   'Historique',
                   style: AppTextStyles.heading.copyWith(
                     color: AppColors.text1,
@@ -124,7 +156,7 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                 ),
                 const SizedBox(height: 4),
                 ...ledgerState.when(
-                  data: (entries) => entries.isEmpty
+                  data: (ledger) => ledger.entries.isEmpty
                       ? [
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 24),
@@ -138,7 +170,7 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                           ),
                         ]
                       : [
-                          for (final entry in entries)
+                          for (final entry in ledger.entries)
                             _LedgerTile(
                               entry: entry,
                               onTap: entry.payoutId == null
@@ -146,6 +178,14 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                                   : () => context.push(
                                       '/payout/${entry.payoutId}',
                                     ),
+                            ),
+                          if (ledger.hasMore || ledger.loadMoreError != null)
+                            _LoadMore(
+                              loading: ledger.loadingMore,
+                              error: ledger.loadMoreError,
+                              onTap: () => ref
+                                  .read(creatorWalletLedgerProvider.notifier)
+                                  .loadMore(),
                             ),
                         ],
                   loading: () => const [GnLoadingState(topPadding: 30)],
@@ -165,12 +205,58 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
       ),
     );
   }
+
+  List<Widget> _payoutRows(List<PayoutRequestRecord> payouts, String currency) {
+    if (payouts.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Text(
+            'Aucun retrait pour le moment.',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.caption.copyWith(color: AppColors.text3),
+          ),
+        ),
+      ];
+    }
+    final sorted = [...payouts]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final visible = _allPayouts ? sorted : sorted.take(_payoutPreview).toList();
+    return [
+      for (final payout in visible)
+        _PayoutTile(
+          payout: payout,
+          currency: currency,
+          onTap: () => context.push('/payout/${payout.id}'),
+        ),
+      if (sorted.length > _payoutPreview)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Center(
+            child: TextButton(
+              onPressed: () => setState(() => _allPayouts = !_allPayouts),
+              child: Text(
+                _allPayouts ? 'Voir moins' : 'Voir tous les retraits',
+                style: AppTextStyles.label.copyWith(color: AppColors.accent300),
+              ),
+            ),
+          ),
+        ),
+    ];
+  }
 }
 
+const _payoutPreview = 5;
+
 class _BalanceCards extends StatelessWidget {
-  const _BalanceCards({required this.dashboard, required this.onInfoTap});
+  const _BalanceCards({
+    required this.dashboard,
+    required this.currency,
+    required this.onInfoTap,
+  });
 
   final CreatorDashboard dashboard;
+  final String currency;
   final VoidCallback onInfoTap;
 
   @override
@@ -182,7 +268,7 @@ class _BalanceCards extends StatelessWidget {
             child: _BalanceCardContent(
               label: 'PORTEFEUILLE',
               value: formatMoney(dashboard.walletBalance, withCurrency: false),
-              caption: 'GNF · tout confondu',
+              caption: '$currency · tout confondu',
               valueColor: AppColors.text1,
             ),
           ),
@@ -202,7 +288,9 @@ class _BalanceCards extends StatelessWidget {
                 dashboard.withdrawableBalance,
                 withCurrency: false,
               ),
-              caption: 'GNF · gains nets',
+              caption: '$currency · gains nets',
+              labelColor: const Color(0xBFFFFFFF),
+              captionColor: const Color(0x99FFFFFF),
               valueColor: AppColors.accent300,
               trailing: InkWell(
                 onTap: onInfoTap,
@@ -230,6 +318,8 @@ class _BalanceCardContent extends StatelessWidget {
     required this.value,
     required this.caption,
     required this.valueColor,
+    this.labelColor = AppColors.text3,
+    this.captionColor = AppColors.text3,
     this.trailing,
   });
 
@@ -237,6 +327,8 @@ class _BalanceCardContent extends StatelessWidget {
   final String value;
   final String caption;
   final Color valueColor;
+  final Color labelColor;
+  final Color captionColor;
   final Widget? trailing;
 
   @override
@@ -252,8 +344,8 @@ class _BalanceCardContent extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.micro.copyWith(
-                  color: AppColors.text3,
-                  letterSpacing: 0,
+                  color: labelColor,
+                  letterSpacing: 0.4,
                 ),
               ),
             ),
@@ -278,7 +370,7 @@ class _BalanceCardContent extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AppTextStyles.micro.copyWith(
-            color: AppColors.text3,
+            color: captionColor,
             fontSize: 10.5,
           ),
         ),
@@ -339,7 +431,9 @@ class _LedgerTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    entry.dateLabel,
+                    entry.createdAt == null
+                        ? ''
+                        : formatDayTime(entry.createdAt!),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.caption.copyWith(
@@ -352,7 +446,7 @@ class _LedgerTile extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Text(
-              '${entry.amount >= 0 ? '+' : '-'}${formatMoney(entry.amount.abs())}',
+              formatSignedAmount(entry.amount),
               style: AppTextStyles.display(
                 color: colors.foreground,
                 size: 13,
@@ -372,8 +466,8 @@ class _LedgerTile extends StatelessWidget {
         foreground: AppColors.success,
       ),
       WalletLedgerKind.payout => const _LedgerColors(
-        background: AppColors.dangerBg,
-        foreground: AppColors.danger,
+        background: Color(0x2EA8123B),
+        foreground: AppColors.brand500,
       ),
       WalletLedgerKind.topup => const _LedgerColors(
         background: AppColors.infoBg,
@@ -400,4 +494,134 @@ class _LedgerColors {
 
   final Color background;
   final Color foreground;
+}
+
+class _LoadMore extends StatelessWidget {
+  const _LoadMore({
+    required this.loading,
+    required this.error,
+    required this.onTap,
+  });
+
+  final bool loading;
+  final Object? error;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        children: [
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                friendlyErrorMessage(error!),
+                textAlign: TextAlign.center,
+                style: AppTextStyles.caption.copyWith(color: AppColors.danger),
+              ),
+            ),
+          if (loading)
+            const SizedBox(
+              height: 36,
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.accent500,
+                  ),
+                ),
+              ),
+            )
+          else
+            GnButton(
+              label: error == null ? 'Charger plus' : 'Réessayer',
+              variant: GnButtonVariant.ghost,
+              expand: false,
+              onPressed: onTap,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PayoutTile extends StatelessWidget {
+  const _PayoutTile({
+    required this.payout,
+    required this.currency,
+    required this.onTap,
+  });
+
+  final PayoutRequestRecord payout;
+  final String currency;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, tone) = switch (payout.status) {
+      PayoutStatus.pending => ('En attente', GnStatusTone.warning),
+      PayoutStatus.processing => ('En cours', GnStatusTone.info),
+      PayoutStatus.completed => ('Terminé', GnStatusTone.success),
+      PayoutStatus.failed => ('Échoué', GnStatusTone.danger),
+      PayoutStatus.cancelled => ('Annulé', GnStatusTone.neutral),
+    };
+    final operator = payout.operator.trim();
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 2),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: AppColors.surface1)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    operator.isEmpty ? 'Retrait' : 'Retrait $operator',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.label.copyWith(
+                      color: AppColors.text1,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    formatDayTime(payout.createdAt),
+                    style: AppTextStyles.caption.copyWith(
+                      color: AppColors.text3,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  formatMoney(payout.amount, currency: currency),
+                  style: AppTextStyles.display(
+                    color: AppColors.text1,
+                    size: 13,
+                    weight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                GnStatusPill(label: label, tone: tone),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
