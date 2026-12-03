@@ -32,6 +32,10 @@ class _PayoutRequestScreenState extends ConsumerState<PayoutRequestScreen> {
   bool _phonePrefilled = false;
   bool _submitting = false;
 
+  /// Vrai dès qu'un récapitulatif est ouvert ou en cours d'ouverture : un
+  /// double appui rapide n'en ouvre qu'un.
+  bool _reviewing = false;
+
   @override
   void initState() {
     super.initState();
@@ -289,25 +293,31 @@ class _PayoutRequestScreenState extends ConsumerState<PayoutRequestScreen> {
   Future<void> _review(PayoutProviderOption provider, String currency) async {
     final amount = _amount;
     final phone = _phoneController.text.trim();
-    if (amount <= 0 || _submitting) return;
+    if (amount <= 0 || _submitting || _reviewing) return;
+    _reviewing = true;
 
     final fee = provider.estimatedFee(amount);
-    final confirmed = await showPayoutSummarySheet(
-      context,
-      amountLabel: formatMoney(amount, currency: currency),
-      lines: [
-        PayoutSummaryLine('Opérateur', provider.name),
-        if (provider.delayLabel != null)
-          PayoutSummaryLine('Délai', provider.delayLabel!),
-        PayoutSummaryLine('Numéro', phone),
-        PayoutSummaryLine(
-          'Frais',
-          fee == null
-              ? 'Selon l’opérateur'
-              : '≈ ${formatMoney(fee, currency: currency)}',
-        ),
-      ],
-    );
+    final bool confirmed;
+    try {
+      confirmed = await showPayoutSummarySheet(
+        context,
+        amountLabel: formatMoney(amount, currency: currency),
+        lines: [
+          PayoutSummaryLine('Opérateur', provider.name),
+          if (provider.delayLabel != null)
+            PayoutSummaryLine('Délai', provider.delayLabel!),
+          PayoutSummaryLine('Numéro', phone),
+          PayoutSummaryLine(
+            'Frais',
+            fee == null
+                ? 'Selon l’opérateur'
+                : '≈ ${formatMoney(fee, currency: currency)}',
+          ),
+        ],
+      );
+    } finally {
+      _reviewing = false;
+    }
     if (!confirmed || !mounted || _submitting) return;
 
     setState(() => _submitting = true);
