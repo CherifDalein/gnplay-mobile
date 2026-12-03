@@ -4,11 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/locale/currency_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/utils/gn_formatters.dart';
 import '../../../../shared/widgets/design_system/gn_design_system.dart';
 import '../../../creator/domain/payout_request.dart';
 import '../../../creator/presentation/providers/payout_providers.dart';
+import '../../../creator/presentation/widgets/creator_content_widgets.dart';
+
+/// Intervalle de rafraîchissement d'un retrait en cours.
+const payoutPollInterval = Duration(seconds: 6);
 
 class PayoutDetailScreen extends ConsumerStatefulWidget {
   const PayoutDetailScreen({super.key, required this.payoutId});
@@ -33,7 +38,7 @@ class _PayoutDetailScreenState extends ConsumerState<PayoutDetailScreen> {
     if (!record.status.isPending) {
       return;
     }
-    _pollTimer = Timer(const Duration(seconds: 6), () {
+    _pollTimer = Timer(payoutPollInterval, () {
       if (mounted) {
         ref.invalidate(payoutDetailProvider(widget.payoutId));
       }
@@ -43,41 +48,43 @@ class _PayoutDetailScreenState extends ConsumerState<PayoutDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final payoutState = ref.watch(payoutDetailProvider(widget.payoutId));
+    final currency = ref.watch(userCurrencyProvider);
 
     payoutState.whenData(_schedulePollIfPending);
+
+    // Pendant un rafraîchissement, on garde le dernier retrait connu à
+    // l'écran (pas de spinner plein écran toutes les 6 secondes).
+    final record = payoutState.valueOrNull;
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
       body: SafeArea(
         bottom: false,
         child: GnAppBackground(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 40),
+          child: Column(
             children: [
-              _Header(onBack: () => _goBack(context)),
-              const SizedBox(height: 10),
-              payoutState.when(
-                data: (record) => _Content(record: record),
-                loading: () => const Padding(
-                  padding: EdgeInsets.only(top: 80),
-                  child: Center(
-                    child: CircularProgressIndicator(
-                      color: AppColors.accent500,
-                    ),
-                  ),
-                ),
-                error: (error, stackTrace) => Padding(
-                  padding: const EdgeInsets.only(top: 60),
-                  child: Center(
-                    child: Text(
-                      '$error',
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.body.copyWith(
-                        color: AppColors.text2,
-                      ),
-                    ),
-                  ),
-                ),
+              GnScreenHeader(
+                title: 'Retrait',
+                onBack: () => _goBack(context),
+                padding: const EdgeInsets.fromLTRB(12, 10, 20, 6),
+              ),
+              Expanded(
+                child: record != null
+                    ? ListView(
+                        padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
+                        children: [
+                          _Content(record: record, currency: currency),
+                        ],
+                      )
+                    : payoutState.hasError
+                    ? GnErrorView(
+                        title: 'Impossible de charger le retrait',
+                        message: friendlyErrorMessage(payoutState.error!),
+                        onRetry: () => ref.invalidate(
+                          payoutDetailProvider(widget.payoutId),
+                        ),
+                      )
+                    : const GnLoadingView(),
               ),
             ],
           ),
@@ -95,45 +102,17 @@ class _PayoutDetailScreenState extends ConsumerState<PayoutDetailScreen> {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.onBack});
-
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        IconButton(
-          onPressed: onBack,
-          icon: const Icon(Icons.arrow_back, color: AppColors.text2, size: 20),
-          style: IconButton.styleFrom(
-            padding: EdgeInsets.zero,
-            minimumSize: const Size(32, 32),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          'Retrait',
-          style: AppTextStyles.heading.copyWith(
-            color: AppColors.text1,
-            fontSize: 17,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _Content extends StatelessWidget {
-  const _Content({required this.record});
+  const _Content({required this.record, required this.currency});
 
   final PayoutRequestRecord record;
+  final String currency;
 
   @override
   Widget build(BuildContext context) {
-    final colors = _colorsFor(record.status);
+    final style = _styleFor(record.status);
+    final failed = record.status == PayoutStatus.failed;
+    final fees = record.fees;
 
     return Column(
       children: [
@@ -142,42 +121,33 @@ class _Content extends StatelessWidget {
           width: 72,
           height: 72,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: colors.bg, shape: BoxShape.circle),
-          child: Icon(colors.icon, color: colors.fg, size: 30),
+          decoration: BoxDecoration(color: style.bg, shape: BoxShape.circle),
+          child: GnLineIcon(
+            style.icon,
+            color: style.fg,
+            size: 30,
+            strokeWidth: 2,
+          ),
         ),
         const SizedBox(height: 16),
         Text(
-          '${formatMoney(record.amount, withCurrency: false)} GNF',
-          style: AppTextStyles.displayMd.copyWith(color: AppColors.text1),
+          formatMoney(record.amount, currency: currency),
+          style: AppTextStyles.amountXl.copyWith(
+            color: AppColors.text1,
+            fontSize: 28,
+          ),
         ),
         const SizedBox(height: 6),
         Text(
           record.status.label,
           style: AppTextStyles.label.copyWith(
-            color: colors.fg,
+            color: style.fg,
             fontWeight: FontWeight.w600,
           ),
         ),
         if (record.status.isPending) ...[
           const SizedBox(height: 8),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: const BoxDecoration(
-                  color: AppColors.info,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'Actualisation automatique',
-                style: AppTextStyles.micro.copyWith(color: AppColors.text3),
-              ),
-            ],
-          ),
+          const _AutoRefreshHint(),
         ],
         const SizedBox(height: 26),
         GnCard(
@@ -188,56 +158,99 @@ class _Content extends StatelessWidget {
               _Row(label: 'Opérateur', value: record.operator),
               _Row(label: 'Numéro', value: record.destinationPhone),
               _Row(label: 'Référence', value: record.reference),
-              _Row(label: 'Demandé le', value: _formatDate(record.createdAt)),
+              if (fees != null && fees > 0)
+                _Row(
+                  label: 'Frais',
+                  value: formatMoney(fees, currency: currency),
+                ),
+              _Row(label: 'Demandé le', value: formatDayTime(record.createdAt)),
               _Row(
                 label: 'Traité le',
                 value: record.processedAt == null
                     ? '—'
-                    : _formatDate(record.processedAt!),
+                    : formatDayTime(record.processedAt!),
+                last: !failed,
               ),
-              if (record.status == PayoutStatus.failed &&
-                  (record.failureReason ?? '').isNotEmpty)
-                _Row(label: 'Motif', value: record.failureReason!, last: true),
+              if (failed && (record.failureReason ?? '').isNotEmpty)
+                _Row(label: 'Motif', value: record.failureReason!),
+              if (failed)
+                const _Row(
+                  label: 'Montant recrédité',
+                  value: 'Au portefeuille',
+                  last: true,
+                ),
             ],
           ),
         ),
-        if (record.status == PayoutStatus.failed) ...[
-          const SizedBox(height: 12),
-          Text(
-            'Montant recrédité à votre portefeuille.',
-            style: AppTextStyles.caption.copyWith(color: AppColors.text3),
-          ),
-        ],
       ],
     );
   }
 
-  String _formatDate(DateTime value) {
-    final d = value.day.toString().padLeft(2, '0');
-    final m = value.month.toString().padLeft(2, '0');
-    final h = value.hour.toString().padLeft(2, '0');
-    final min = value.minute.toString().padLeft(2, '0');
-    return '$d/$m/${value.year}, $h:$min';
-  }
-
-  _StatusColors _colorsFor(PayoutStatus status) {
+  _StatusStyle _styleFor(PayoutStatus status) {
     return switch (status) {
-      PayoutStatus.completed => const _StatusColors(
+      PayoutStatus.completed => const _StatusStyle(
         bg: AppColors.successBg,
         fg: AppColors.success,
-        icon: Icons.check,
+        icon: GnLineIconData.check,
       ),
-      PayoutStatus.failed || PayoutStatus.cancelled => const _StatusColors(
+      PayoutStatus.failed || PayoutStatus.cancelled => const _StatusStyle(
         bg: AppColors.dangerBg,
         fg: AppColors.danger,
-        icon: Icons.priority_high,
+        icon: GnLineIconData.alert,
       ),
-      PayoutStatus.pending || PayoutStatus.processing => const _StatusColors(
+      PayoutStatus.pending || PayoutStatus.processing => const _StatusStyle(
         bg: AppColors.infoBg,
         fg: AppColors.info,
-        icon: Icons.refresh,
+        icon: GnLineIconData.refresh,
       ),
     };
+  }
+}
+
+/// Point bleu pulsant (1,4 s) et « Actualisation automatique ».
+class _AutoRefreshHint extends StatefulWidget {
+  const _AutoRefreshHint();
+
+  @override
+  State<_AutoRefreshHint> createState() => _AutoRefreshHintState();
+}
+
+class _AutoRefreshHintState extends State<_AutoRefreshHint>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FadeTransition(
+          opacity: Tween<double>(begin: 0.35, end: 1).animate(_controller),
+          child: Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(
+              color: AppColors.info,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          'Actualisation automatique',
+          style: AppTextStyles.micro.copyWith(color: AppColors.text3),
+        ),
+      ],
+    );
   }
 }
 
@@ -261,13 +274,10 @@ class _Row extends StatelessWidget {
         children: [
           Text(
             label,
-            style: AppTextStyles.caption.copyWith(
-              color: AppColors.text3,
-              fontSize: 12,
-            ),
+            style: AppTextStyles.caption.copyWith(color: AppColors.text3),
           ),
-          const Spacer(),
-          Flexible(
+          const SizedBox(width: 12),
+          Expanded(
             child: Text(
               value,
               textAlign: TextAlign.right,
@@ -286,10 +296,10 @@ class _Row extends StatelessWidget {
   }
 }
 
-class _StatusColors {
-  const _StatusColors({required this.bg, required this.fg, required this.icon});
+class _StatusStyle {
+  const _StatusStyle({required this.bg, required this.fg, required this.icon});
 
   final Color bg;
   final Color fg;
-  final IconData icon;
+  final GnLineIconData icon;
 }
