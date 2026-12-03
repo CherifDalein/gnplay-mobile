@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/design_system/gn_design_system.dart';
-import '../../../creator/presentation/providers/creator_content_provider.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../creator/presentation/widgets/creator_content_widgets.dart';
 
@@ -127,8 +126,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _logoutThisDevice(BuildContext context) async {
-    // L'envoi en cours appartient au compte qu'on quitte.
-    ref.invalidate(videoUploadControllerProvider);
     await ref.read(authControllerProvider.notifier).logout();
     if (context.mounted) {
       context.go('/login');
@@ -171,8 +168,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return;
     }
 
-    // L'envoi en cours appartient au compte qu'on quitte.
-    ref.invalidate(videoUploadControllerProvider);
     await ref.read(authControllerProvider.notifier).logoutAllDevices();
     if (context.mounted) {
       context.go('/login');

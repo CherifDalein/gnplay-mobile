@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/network/repositories.dart';
+import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../auth/presentation/providers/token_storage_provider.dart';
 import '../../../publish/data/upload_repository.dart';
 import '../../../videos/data/video_repository.dart';
@@ -104,9 +105,14 @@ final videoMutationControllerProvider =
 /// Publier (lien hors des onglets, ex. une notification). Détruit, le
 /// contrôleur arrêtait l'envoi sans un mot.
 final videoUploadControllerProvider =
-    StateNotifierProvider<VideoUploadController, VideoUploadProgress>(
-      (ref) => VideoUploadController(ref),
-    );
+    StateNotifierProvider<VideoUploadController, VideoUploadProgress>((ref) {
+      // Reconstruit (donc remis à zéro) à chaque connexion ou déconnexion, quelle
+      // qu'en soit la cause : déconnexion volontaire, session expirée, etc.
+      // Seule la présence d'une session compte : le renouvellement du jeton ne
+      // doit pas interrompre un envoi.
+      ref.watch(authControllerProvider.select((s) => s.valueOrNull != null));
+      return VideoUploadController(ref);
+    });
 
 class VideoMutationState {
   const VideoMutationState({this.busyVideoIds = const {}});
