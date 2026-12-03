@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gnplay/core/network/http_client_provider.dart';
 import 'package:gnplay/core/theme/app_theme.dart';
 import 'package:gnplay/features/creator/domain/payout_provider.dart';
+import 'package:gnplay/shared/widgets/design_system/gn_design_system.dart';
 import 'package:gnplay/features/creator/domain/payout_request.dart';
 import 'package:gnplay/features/earnings/presentation/screens/payout_detail_screen.dart';
 import 'package:gnplay/features/earnings/presentation/screens/payout_request_screen.dart';
@@ -291,6 +292,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.requests, isEmpty);
       expect(find.text('Confirmer le retrait'), findsOneWidget);
+    });
+
+    testWidgets('double appui rapide : un seul récapitulatif', (tester) async {
+      usePhoneScreen(tester, height: 1400);
+      final api = PayoutApi(withdrawable: 100000);
+      await tester.pumpWidget(payoutApp(api, const PayoutRequestScreen()));
+      await tester.pumpAndSettle();
+      await tapKeys(tester, ['5', '000', '0']);
+      await tester.ensureVisible(find.text('Confirmer le retrait'));
+
+      // Deux appuis dans la même image, avant que la feuille n'apparaisse.
+      final onPressed = tester
+          .widget<GnButton>(
+            find.widgetWithText(GnButton, 'Confirmer le retrait'),
+          )
+          .onPressed!;
+      onPressed();
+      onPressed();
+      await tester.pumpAndSettle();
+      expect(find.byType(PayoutSummarySheet), findsOneWidget);
+
+      // Annuler referme la feuille ; un nouvel appui la rouvre.
+      await tester.tap(find.text('Annuler'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PayoutSummarySheet), findsNothing);
+      expect(api.requests, isEmpty);
+      await tester.tap(find.text('Confirmer le retrait'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PayoutSummarySheet), findsOneWidget);
     });
 
     testWidgets('confirmation : demande envoyée puis écran de suivi', (
