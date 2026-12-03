@@ -229,9 +229,50 @@ const _maxParallelUploads = 3;
 const _maxPartAttempts = 3;
 const _processingPollInterval = Duration(seconds: 3);
 
+/// Le backend refuse de pré-signer plus de 100 parties par appel.
+const _maxPresignBatch = 100;
+
 /// Au-delà, on arrête de suivre le traitement dans l'écran : il continue côté
 /// serveur et la vidéo apparaîtra dans « Mes vidéos » une fois prête.
 const _processingWatchLimit = Duration(minutes: 30);
+
+/// Envoi en cours ou interrompu : tout ce qu'il faut pour reprendre sans
+/// renvoyer les parties déjà reçues par le serveur.
+class _UploadSession {
+  _UploadSession({
+    required this.file,
+    required this.videoId,
+    required this.uploadId,
+    required this.chunkSize,
+    required List<UploadPartTarget> parts,
+  }) : partNumbers = [for (final part in parts) part.partNumber],
+       urls = {for (final part in parts) part.partNumber: part.uploadUrl};
+
+  final PlatformFile file;
+  final String videoId;
+  final String uploadId;
+  final int chunkSize;
+  final List<int> partNumbers;
+
+  /// URL pré-signée de chaque partie (renouvelée à la reprise).
+  final Map<int, String> urls;
+
+  /// Parties confirmées côté serveur, avec leur ETag.
+  final Map<int, String> confirmed = {};
+
+  int partSize(int partNumber) {
+    final start = (partNumber - 1) * chunkSize;
+    return math.max(0, math.min(chunkSize, file.size - start));
+  }
+
+  int get confirmedBytes =>
+      confirmed.keys.fold(0, (sum, part) => sum + partSize(part));
+
+  List<int> get missingParts => [
+    for (final part in partNumbers)
+      if (!confirmed.containsKey(part)) part,
+  ];
+}
 
 class VideoUploadController extends StateNotifier<VideoUploadProgress> {
   VideoUploadController(this._ref) : super(const VideoUploadProgress());
@@ -241,6 +282,9 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
   /// Incrémenté à chaque envoi et à chaque annulation : les tâches d'un envoi
   /// abandonné le voient et s'arrêtent au lieu d'écraser le nouvel état.
   int _generation = 0;
+
+  /// Envoi pas encore finalisé ; conservé après un échec pour la reprise.
+  _UploadSession? _session;
 
   bool _isCurrent(int generation) => mounted && generation == _generation;
 
@@ -255,12 +299,16 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
     required int price,
   }) async {
     final generation = ++_generation;
-    state = const VideoUploadProgress(phase: UploadPhase.initializing);
+    _session = null;
+    state = VideoUploadProgress(
+      phase: UploadPhase.initializing,
+      totalBytes: file.size,
+    );
     final uploads = _ref.read(uploadRepositoryProvider);
-    final videos = _ref.read(videoRepositoryProvider);
 
+    final VideoUploadInitResponse init;
     try {
-      final init = await uploads.init(
+      init = await uploads.init(
         filename: file.name,
         fileSize: file.size,
         mimeType: _mimeTypeFor(file.extension),
@@ -268,48 +316,146 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
         description: description,
         price: price,
       );
-      if (init.videoId.isEmpty || init.uploadId.isEmpty || init.parts.isEmpty) {
-        throw const ApiException(
-          'Réponse d’initialisation d’envoi invalide.',
-          kind: ApiErrorKind.unexpected,
-        );
+    } catch (error) {
+      _update(
+        generation,
+        state.copyWith(
+          phase: UploadPhase.failed,
+          error: error,
+          failedAt: UploadPhase.initializing,
+        ),
+      );
+      return;
+    }
+
+    if (!_isCurrent(generation)) {
+      // Annulé pendant l'initialisation : la vidéo vient d'être créée côté
+      // serveur, on ne la laisse pas traîner à l'état « envoi ».
+      if (init.videoId.isNotEmpty) unawaited(_abortQuietly(init.videoId));
+      return;
+    }
+    if (init.videoId.isEmpty || init.uploadId.isEmpty || init.parts.isEmpty) {
+      _update(
+        generation,
+        state.copyWith(
+          phase: UploadPhase.failed,
+          failedAt: UploadPhase.initializing,
+          error: const ApiException(
+            'Réponse d’initialisation d’envoi invalide.',
+            kind: ApiErrorKind.unexpected,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final session = _UploadSession(
+      file: file,
+      videoId: init.videoId,
+      uploadId: init.uploadId,
+      chunkSize: init.chunkSize,
+      parts: init.parts,
+    );
+    _session = session;
+    await _transfer(generation, session);
+  }
+
+  /// Reprend un envoi interrompu : relit les parties reçues par le serveur,
+  /// renouvelle les URLs des parties manquantes et n'envoie que celles-ci.
+  Future<void> resume() async {
+    final session = _session;
+    if (session == null || state.phase != UploadPhase.failed) return;
+    final generation = ++_generation;
+    final uploads = _ref.read(uploadRepositoryProvider);
+    state = state.copyWith(
+      phase: UploadPhase.resuming,
+      bytesPerSecond: () => null,
+    );
+
+    try {
+      final serverParts = await uploads.listConfirmedParts(session.videoId);
+      for (final part in serverParts) {
+        if (part.etag.isNotEmpty) {
+          session.confirmed[part.partNumber] = part.etag;
+        }
       }
+      final missing = session.missingParts;
+      for (var i = 0; i < missing.length; i += _maxPresignBatch) {
+        final batch = missing.sublist(
+          i,
+          math.min(i + _maxPresignBatch, missing.length),
+        );
+        final fresh = await uploads.presignParts(
+          session.videoId,
+          uploadId: session.uploadId,
+          partNumbers: batch,
+        );
+        for (final part in fresh) {
+          if (part.uploadUrl.isNotEmpty) {
+            session.urls[part.partNumber] = part.uploadUrl;
+          }
+        }
+      }
+    } catch (error) {
+      _fail(generation, error);
+      return;
+    }
+    if (!_isCurrent(generation)) return;
+    await _transfer(generation, session);
+  }
+
+  /// Envoie les parties manquantes de [session], finalise puis suit le
+  /// traitement.
+  Future<void> _transfer(int generation, _UploadSession session) async {
+    final uploads = _ref.read(uploadRepositoryProvider);
+    final videos = _ref.read(videoRepositoryProvider);
+
+    try {
       _update(
         generation,
         state.copyWith(
           phase: UploadPhase.uploadingParts,
-          totalParts: init.totalParts,
-          uploadedParts: 0,
-          videoId: init.videoId,
+          totalParts: session.partNumbers.length,
+          uploadedParts: session.confirmed.length,
+          totalBytes: session.file.size,
+          uploadedBytes: session.confirmedBytes,
+          bytesPerSecond: () => null,
+          videoId: session.videoId,
         ),
       );
 
-      final confirmedParts = await _uploadParts(
+      await _uploadParts(
         generation: generation,
         repository: uploads,
-        file: file,
-        videoId: init.videoId,
-        uploadId: init.uploadId,
-        chunkSize: init.chunkSize,
-        parts: init.parts,
+        session: session,
       );
       if (!_isCurrent(generation)) return;
 
       _update(generation, state.copyWith(phase: UploadPhase.finalizing));
+      final ordered = session.confirmed.keys.toList()..sort();
       await uploads.complete(
-        init.videoId,
-        uploadId: init.uploadId,
-        parts: confirmedParts,
+        session.videoId,
+        uploadId: session.uploadId,
+        parts: [
+          for (final partNumber in ordered)
+            (partNumber: partNumber, etag: session.confirmed[partNumber]!),
+        ],
       );
+      if (!_isCurrent(generation)) return;
       // À partir d'ici la vidéo existe pour de bon : une annulation ne doit
-      // plus la supprimer.
+      // plus la supprimer, et il n'y a plus rien à reprendre.
+      _session = null;
       _ref.invalidate(creatorVideosProvider);
 
       _update(
         generation,
         state.copyWith(phase: UploadPhase.processing, processingPercent: 0),
       );
-      final finished = await _watchProcessing(generation, videos, init.videoId);
+      final finished = await _watchProcessing(
+        generation,
+        videos,
+        session.videoId,
+      );
       if (!_isCurrent(generation)) return;
 
       _update(
@@ -324,63 +470,90 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
       _ref.invalidate(creatorVideosProvider);
       _ref.invalidate(creatorDashboardProvider);
     } catch (error) {
-      _update(
-        generation,
-        state.copyWith(phase: UploadPhase.failed, error: error),
-      );
+      _fail(generation, error);
     }
   }
 
-  Future<List<({int partNumber, String etag})>> _uploadParts({
+  void _fail(int generation, Object error) {
+    if (!_isCurrent(generation)) return;
+    final session = _session;
+    // 404 : la vidéo ou sa session d'envoi n'existe plus côté serveur, il n'y
+    // a plus rien à reprendre.
+    final gone = error is ApiException && error.statusCode == 404;
+    if (gone) _session = null;
+    state = state.copyWith(
+      phase: UploadPhase.failed,
+      error: error,
+      failedAt: state.phase,
+      canResume: session != null && !gone,
+      bytesPerSecond: () => null,
+    );
+  }
+
+  Future<void> _uploadParts({
     required int generation,
     required UploadRepository repository,
-    required PlatformFile file,
-    required String videoId,
-    required String uploadId,
-    required int chunkSize,
-    required List<UploadPartTarget> parts,
+    required _UploadSession session,
   }) async {
-    final confirmed = <int, String>{};
+    final queue = session.missingParts;
     var nextIndex = 0;
+    var stopped = false;
+    final stopwatch = Stopwatch()..start();
+    final bytesAtStart = session.confirmedBytes;
 
     Future<void> worker() async {
-      while (nextIndex < parts.length && _isCurrent(generation)) {
-        final part = parts[nextIndex++];
-        final start = (part.partNumber - 1) * chunkSize;
-        final length = math.min(chunkSize, file.size - start);
-        final bytes = await _readChunk(file, start, length);
-        final etag = await _uploadPartWithRetry(
-          generation: generation,
-          repository: repository,
-          videoId: videoId,
-          uploadId: uploadId,
-          part: part,
-          bytes: bytes,
-        );
-        if (!_isCurrent(generation)) return;
-        await repository.confirmPart(
-          videoId,
-          partNumber: part.partNumber,
-          etag: etag,
-          size: bytes.length,
-        );
-        confirmed[part.partNumber] = etag;
-        _update(generation, state.copyWith(uploadedParts: confirmed.length));
+      try {
+        while (!stopped && nextIndex < queue.length && _isCurrent(generation)) {
+          final partNumber = queue[nextIndex++];
+          final start = (partNumber - 1) * session.chunkSize;
+          final bytes = await _readChunk(
+            session.file,
+            start,
+            session.partSize(partNumber),
+          );
+          final etag = await _uploadPartWithRetry(
+            generation: generation,
+            repository: repository,
+            session: session,
+            partNumber: partNumber,
+            bytes: bytes,
+          );
+          if (!_isCurrent(generation)) return;
+          await repository.confirmPart(
+            session.videoId,
+            partNumber: partNumber,
+            etag: etag,
+            size: bytes.length,
+          );
+          session.confirmed[partNumber] = etag;
+
+          final uploaded = session.confirmedBytes;
+          final seconds = stopwatch.elapsedMilliseconds / 1000;
+          _update(
+            generation,
+            state.copyWith(
+              uploadedParts: session.confirmed.length,
+              uploadedBytes: uploaded,
+              bytesPerSecond: seconds >= 1
+                  ? () => (uploaded - bytesAtStart) / seconds
+                  : null,
+            ),
+          );
+        }
+      } catch (_) {
+        // Les autres envois terminent leur partie en cours puis s'arrêtent :
+        // ce qui est confirmé servira à la reprise.
+        stopped = true;
+        rethrow;
       }
     }
 
     await Future.wait(
       List.generate(
-        math.min(_maxParallelUploads, parts.length),
+        math.min(_maxParallelUploads, queue.length),
         (_) => worker(),
       ),
     );
-
-    final ordered = confirmed.keys.toList()..sort();
-    return [
-      for (final partNumber in ordered)
-        (partNumber: partNumber, etag: confirmed[partNumber]!),
-    ];
   }
 
   /// Un envoi de 10 Mo sur réseau mobile échoue souvent ponctuellement : on
@@ -389,14 +562,13 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
   Future<String> _uploadPartWithRetry({
     required int generation,
     required UploadRepository repository,
-    required String videoId,
-    required String uploadId,
-    required UploadPartTarget part,
+    required _UploadSession session,
+    required int partNumber,
     required List<int> bytes,
   }) async {
-    var url = part.uploadUrl;
     for (var attempt = 1; ; attempt++) {
       try {
+        final url = session.urls[partNumber] ?? '';
         if (url.isEmpty) throw const ApiException('URL d’envoi manquante.');
         return await repository.uploadPart(url, bytes);
       } catch (error) {
@@ -404,12 +576,12 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
         await Future<void>.delayed(Duration(seconds: attempt * 2));
         try {
           final fresh = await repository.presignParts(
-            videoId,
-            uploadId: uploadId,
-            partNumbers: [part.partNumber],
+            session.videoId,
+            uploadId: session.uploadId,
+            partNumbers: [partNumber],
           );
           if (fresh.isNotEmpty && fresh.first.uploadUrl.isNotEmpty) {
-            url = fresh.first.uploadUrl;
+            session.urls[partNumber] = fresh.first.uploadUrl;
           }
         } catch (_) {
           // On retente avec l'URL précédente.
@@ -473,27 +645,35 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
   }
 
   /// Revient au formulaire vierge (après une publication réussie ou un échec).
+  /// Un envoi interrompu est oublié sans être supprimé : utiliser [cancel]
+  /// pour l'abandonner côté serveur.
   void reset() {
     _generation++;
+    _session = null;
     state = const VideoUploadProgress();
   }
 
-  /// Annule l'envoi en cours. Avant la finalisation, l'envoi est abandonné
-  /// côté serveur (ce qui supprime la vidéo incomplète). Pendant le
+  /// Annule l'envoi. Tant que la vidéo n'est pas finalisée (envoi en cours ou
+  /// interrompu), l'envoi est abandonné côté serveur, ce qui supprime la
+  /// vidéo incomplète : l'écran le fait confirmer avant. Pendant le
   /// traitement, la vidéo est déjà enregistrée : on arrête seulement de
   /// suivre sa progression, sans rien supprimer.
   Future<void> cancel() async {
-    final videoId = state.videoId;
+    final videoId = _session?.videoId ?? state.videoId;
     final abortOnServer =
-        state.phase == UploadPhase.initializing ||
-        state.phase == UploadPhase.uploadingParts;
+        state.isTransferring ||
+        (state.phase == UploadPhase.failed && state.canResume);
     reset();
     if (abortOnServer && videoId != null && videoId.isNotEmpty) {
-      try {
-        await _ref.read(uploadRepositoryProvider).abort(videoId);
-      } catch (_) {
-        // Best-effort : l'envoi expirera côté serveur.
-      }
+      await _abortQuietly(videoId);
+    }
+  }
+
+  Future<void> _abortQuietly(String videoId) async {
+    try {
+      await _ref.read(uploadRepositoryProvider).abort(videoId);
+    } catch (_) {
+      // Best-effort : l'envoi incomplet restera visible dans « Mes vidéos ».
     }
   }
 

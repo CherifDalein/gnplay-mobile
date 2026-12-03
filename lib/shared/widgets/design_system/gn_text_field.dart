@@ -20,6 +20,8 @@ class GnTextField extends StatelessWidget {
     this.inputFormatters,
     this.minLines,
     this.maxLines = 1,
+    this.isRequired = false,
+    this.suffixText,
   });
 
   final TextEditingController controller;
@@ -37,6 +39,12 @@ class GnTextField extends StatelessWidget {
   final int? minLines;
   final int? maxLines;
 
+  /// Ajoute une étoile rouge après le libellé (champ obligatoire).
+  final bool isRequired;
+
+  /// Unité affichée en fin de champ (ex. « GNF »).
+  final String? suffixText;
+
   @override
   Widget build(BuildContext context) {
     return TextFormField(
@@ -53,7 +61,22 @@ class GnTextField extends StatelessWidget {
       cursorColor: AppColors.accent500,
       style: AppTextStyles.body.copyWith(color: AppColors.text1),
       decoration: InputDecoration(
-        labelText: label,
+        labelText: isRequired ? null : label,
+        label: isRequired && label != null
+            ? Text.rich(
+                TextSpan(
+                  text: label,
+                  children: const [
+                    TextSpan(
+                      text: ' *',
+                      style: TextStyle(color: AppColors.danger),
+                    ),
+                  ],
+                ),
+              )
+            : null,
+        suffixText: suffixText,
+        suffixStyle: AppTextStyles.body.copyWith(color: AppColors.text3),
         hintText: placeholder,
         errorText: errorText,
         suffixIcon: suffixIcon,
