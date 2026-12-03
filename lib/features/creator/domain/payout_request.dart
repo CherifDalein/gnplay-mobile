@@ -26,9 +26,9 @@ enum PayoutStatus {
   String get label {
     switch (this) {
       case PayoutStatus.pending:
-        return 'En attente';
+        return 'En cours de traitement';
       case PayoutStatus.processing:
-        return 'En cours';
+        return 'En cours de traitement';
       case PayoutStatus.completed:
         return 'Retrait terminé';
       case PayoutStatus.failed:
