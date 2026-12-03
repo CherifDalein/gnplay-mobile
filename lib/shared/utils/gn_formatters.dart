@@ -3,6 +3,38 @@
 /// une constante).
 const _defaultCurrency = 'GNF';
 
+const _frMonths = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
+
+/// Date et heure dans le fuseau de l'appareil : « 20 juin, 09:41 ». Le serveur
+/// renvoie des dates UTC ; on les convertit avant de les afficher.
+String formatDayTime(DateTime date) {
+  final local = date.toLocal();
+  final day = local.day == 1 ? '1er' : '${local.day}';
+  final hour = local.hour.toString().padLeft(2, '0');
+  final minute = local.minute.toString().padLeft(2, '0');
+  return '$day ${_frMonths[local.month - 1]}, $hour:$minute';
+}
+
+/// Montant signé pour l'historique : vrai signe moins (U+2212) pour une sortie,
+/// « + » pour une entrée, sans la devise.
+String formatSignedAmount(int amount) {
+  final sign = amount < 0 ? '\u2212' : '+';
+  return '$sign${formatGrouped(amount.abs())}';
+}
+
 String formatGrouped(int value) {
   final sign = value < 0 ? '-' : '';
   final raw = value.abs().toString();

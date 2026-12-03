@@ -66,6 +66,10 @@ class AppColors {
   static const overlay55 = Color(0x8C000000);
   static const overlay60 = Color(0x99000000);
 
+  /// Texte translucide sur la carte dégradée « Retirable » (maquette).
+  static const onBrand75 = Color(0xBFFFFFFF);
+  static const onBrand60 = Color(0x99FFFFFF);
+
   /// Teintes translucides de `brand600` (rgba(168,18,59,α)).
   static const brandTint18 = Color(0x2EA8123B);
   static const brandTint20 = Color(0x33A8123B);

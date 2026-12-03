@@ -51,6 +51,14 @@ bool jsonBool(Object? value) {
   return false;
 }
 
+/// Date du serveur, toujours en UTC : sans indicateur de fuseau, elle est quand
+/// même lue comme UTC (sinon elle serait décalée de l'heure locale).
+DateTime? jsonUtcDate(Object? value) {
+  if (value is! String || value.isEmpty) return null;
+  final hasZone = RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(value);
+  return DateTime.tryParse(hasZone ? value : '${value}Z');
+}
+
 DateTime? jsonDate(Object? value) {
   if (value is String && value.isNotEmpty) {
     return DateTime.tryParse(value);

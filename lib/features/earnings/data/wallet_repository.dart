@@ -5,6 +5,29 @@ import '../../creator/domain/payout_balances.dart';
 import '../../creator/domain/topup.dart';
 import '../../creator/domain/wallet_ledger_entry.dart';
 
+/// Nombre de mouvements demandés par page.
+const ledgerPageSize = 20;
+
+/// Du plus récent au plus ancien ; l'ordre d'arrivée départage les égalités
+/// et les dates inconnues restent en bas.
+List<WalletLedgerEntry> sortLedger(Iterable<WalletLedgerEntry> entries) {
+  final indexed = entries.toList().asMap().entries.toList();
+  indexed.sort((a, b) {
+    final da = a.value.createdAt;
+    final db = b.value.createdAt;
+    if (da != null && db != null) {
+      final byDate = db.compareTo(da);
+      if (byDate != 0) return byDate;
+    } else if (da != null) {
+      return -1;
+    } else if (db != null) {
+      return 1;
+    }
+    return a.key.compareTo(b.key);
+  });
+  return [for (final e in indexed) e.value];
+}
+
 /// Portefeuille : soldes, historique des mouvements et recharge.
 class WalletRepository {
   WalletRepository(this._api);
@@ -21,9 +44,17 @@ class WalletRepository {
     );
   }
 
-  Future<List<WalletLedgerEntry>> loadLedger() async {
-    final json = await _api.get('/api/v1/wallets/transactions');
-    return json.asObjectList.map(WalletLedgerEntry.fromJson).toList();
+  /// Une page de l'historique (`GET /wallets/transactions?limit=&offset=`),
+  /// triée du plus récent au plus ancien.
+  Future<List<WalletLedgerEntry>> loadLedger({
+    int limit = ledgerPageSize,
+    int offset = 0,
+  }) async {
+    final json = await _api.get(
+      '/api/v1/wallets/transactions',
+      query: {'limit': limit, 'offset': offset},
+    );
+    return sortLedger(json.asObjectList.map(WalletLedgerEntry.fromJson));
   }
 
   /// Recharge : renvoie l'URL de paiement DexPay à ouvrir et la référence à

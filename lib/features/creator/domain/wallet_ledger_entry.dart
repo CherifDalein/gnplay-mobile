@@ -3,14 +3,16 @@ import '../../../shared/utils/json_helpers.dart';
 class WalletLedgerEntry {
   const WalletLedgerEntry({
     required this.label,
-    required this.dateLabel,
+    required this.createdAt,
+    this.id,
     required this.amount,
     required this.kind,
     this.payoutId,
   });
 
   final String label;
-  final String dateLabel;
+  final DateTime? createdAt;
+  final String? id;
   final int amount;
   final WalletLedgerKind kind;
 
@@ -33,25 +35,17 @@ class WalletLedgerEntry {
       json['reference_type'],
     )?.toLowerCase();
 
+    final kind = WalletLedgerKind.fromType(type);
     return WalletLedgerEntry(
-      label: jsonString(json['description'], fallback: 'Mouvement'),
-      dateLabel: _dateLabel(json['created_at']),
+      label: jsonString(json['description'], fallback: kind.fallbackLabel),
+      id: jsonNullableString(json['id']),
+      createdAt: jsonUtcDate(json['created_at']),
       amount: amount,
-      kind: WalletLedgerKind.fromType(type),
+      kind: kind,
       payoutId: referenceType == 'payout'
           ? jsonNullableString(json['reference_id'])
           : null,
     );
-  }
-
-  static String _dateLabel(Object? rawDate) {
-    final parsed = jsonDate(rawDate);
-    if (parsed == null) {
-      return 'Aujourd’hui';
-    }
-    final day = parsed.day.toString().padLeft(2, '0');
-    final month = parsed.month.toString().padLeft(2, '0');
-    return '$day/$month/${parsed.year}';
   }
 }
 
@@ -64,6 +58,16 @@ enum WalletLedgerKind {
   purchase,
   refund,
   neutral;
+
+  /// Libellé de repli quand le serveur n'envoie pas de description.
+  String get fallbackLabel => switch (this) {
+    sale => 'Gain sur vente',
+    payout => 'Retrait',
+    topup => 'Recharge du compte',
+    purchase => 'Achat',
+    refund => 'Remboursement',
+    neutral => 'Mouvement',
+  };
 
   static WalletLedgerKind fromType(String? type) {
     return switch (type) {

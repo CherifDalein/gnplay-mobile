@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gnplay/core/network/http_client_provider.dart';
 import 'package:gnplay/core/theme/app_theme.dart';
+import 'package:gnplay/features/auth/presentation/providers/auth_controller.dart';
+import 'package:gnplay/features/creator/domain/video_upload_progress.dart';
+import 'package:gnplay/features/creator/presentation/providers/creator_content_provider.dart';
 import 'package:gnplay/features/profile/presentation/providers/current_user_provider.dart';
 import 'package:gnplay/features/publish/presentation/screens/publish_screen.dart';
 import 'package:gnplay/features/publish/presentation/upload_formatters.dart';
@@ -71,6 +74,12 @@ class UploadApi {
     }
 
     switch (key) {
+      case 'POST /api/v1/auth/refresh-token':
+        return jsonResponse({
+          'access_token': 'access-token',
+          'refresh_token': 'refresh-token',
+          'token_type': 'bearer',
+        });
       case 'POST /api/v1/videos/upload/init':
         if (failInit > 0) {
           failInit--;
@@ -312,6 +321,61 @@ void main() {
     await settleToast(tester);
   });
 
+  testWidgets('quitter l’écran Publier par un lien ne coupe pas l’envoi', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    final api = UploadApi()..putGate = Completer();
+    await tester.pumpWidget(publishApp(api));
+    await tester.pump();
+    await startFreeUpload(tester);
+    await tester.pump();
+    expect(find.text('Étape 3 sur 4 · Envoi'), findsOneWidget);
+
+    // Lien hors des onglets (ex. notification) : l'écran Publier disparaît.
+    GoRouter.of(tester.element(find.byType(PublishScreen))).go('/videos');
+    await pumpFor(tester, const Duration(seconds: 1));
+    expect(find.byType(PublishScreen), findsNothing);
+
+    api.putGate!.complete();
+    await pumpFor(tester, const Duration(milliseconds: 500));
+    expect(api.putParts..sort(), [1, 2, 3]);
+    expect(api.completedParts, hasLength(3));
+    expect(api.aborts, 0);
+
+    // De retour sur Publier, l'état de l'envoi est toujours là.
+    GoRouter.of(tester.element(find.text('page /videos'))).go('/publish');
+    await pumpFor(tester, const Duration(milliseconds: 300));
+    expect(find.text('Étape 4 sur 4 · Traitement'), findsOneWidget);
+  });
+
+  testWidgets('session expirée : l’envoi du compte précédent disparaît', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    final api = UploadApi()..putGate = Completer();
+    await tester.pumpWidget(publishApp(api));
+    await pumpFor(tester, const Duration(milliseconds: 300));
+    await startFreeUpload(tester);
+    await tester.pump();
+    expect(find.text('Étape 3 sur 4 · Envoi'), findsOneWidget);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(PublishScreen)),
+    );
+    container.read(authControllerProvider.notifier).handleSessionExpired();
+    await pumpFor(tester, const Duration(milliseconds: 300));
+
+    expect(
+      container.read(videoUploadControllerProvider).phase,
+      UploadPhase.idle,
+    );
+    expect(find.text('Étape 3 sur 4 · Envoi'), findsNothing);
+    api.putGate!.complete();
+    await pumpFor(tester, const Duration(milliseconds: 300));
+    expect(api.completedParts, isNull, reason: 'l’ancien envoi est abandonné');
+  });
+
   testWidgets('un envoi interrompu reprend sans renvoyer les parties reçues', (
     tester,
   ) async {
@@ -408,7 +472,8 @@ void main() {
     // Exactement 2 Go : déjà refusé par le backend (colonne `Integer`).
     final big = PlatformFile(name: 'film.mov', size: 2 * 1024 * 1024 * 1024);
     await tester.pumpWidget(publishApp(api, file: big));
-    await tester.pump();
+    // Laisse finir la restauration de session (refresh simulé).
+    await pumpFor(tester, const Duration(milliseconds: 300));
     await tester.tap(find.text('Choisir une vidéo'));
     await tester.pump();
 
