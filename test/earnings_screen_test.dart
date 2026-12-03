@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gnplay/core/network/http_client_provider.dart';
 import 'package:gnplay/core/theme/app_theme.dart';
+import 'package:gnplay/features/creator/domain/payout_request.dart';
 import 'package:gnplay/features/creator/domain/wallet_ledger_entry.dart';
 import 'package:gnplay/features/earnings/presentation/screens/earnings_screen.dart';
 import 'package:gnplay/features/profile/presentation/providers/current_user_provider.dart';
@@ -60,6 +61,9 @@ class WalletApi extends DashboardApi {
   final List<Map<String, String>> ledgerQueries = [];
   int failLedger = 0;
   int failMore = 0;
+
+  /// Backend sans pagination : renvoie tout l'historique, `limit`/`offset` ignorés.
+  bool ignorePaging = false;
   Completer<void>? moreGate;
 
   late final http.Client walletClient = MockClient((request) async {
@@ -71,6 +75,7 @@ class WalletApi extends DashboardApi {
         failLedger--;
         return jsonResponse({'detail': 'Service indisponible'}, 503);
       }
+      if (ignorePaging) return jsonResponse(ledger);
       final offset = int.parse(q['offset']!);
       if (offset > 0) {
         final gate = moreGate;
@@ -138,6 +143,51 @@ void main() {
     });
     expect(entry.createdAt, DateTime.utc(2026, 6, 20, 9, 41));
     expect(entry.label, 'Recharge du compte');
+  });
+
+  test('date de retrait sans fuseau lue comme UTC', () {
+    final record = PayoutRequestRecord.fromJson({
+      ...payoutJson('p1', 'completed'),
+      'created_at': '2026-06-20T09:41:00',
+      'processed_at': '2026-06-20T09:45:00+00:00',
+    });
+    expect(record.createdAt, DateTime.utc(2026, 6, 20, 9, 41));
+    expect(record.processedAt, DateTime.utc(2026, 6, 20, 9, 45));
+  });
+
+  testWidgets(
+    'backend sans pagination : tout s’affiche, pas de « Charger plus »',
+    (tester) async {
+      usePhoneScreen(tester, height: 4000);
+      final api = WalletApi(ledgerSize: 25)..ignorePaging = true;
+      await tester.pumpWidget(earningsApp(api));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Mouvement 24'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Mouvement 24'), findsOneWidget);
+      expect(find.text('Charger plus'), findsNothing);
+    },
+  );
+
+  testWidgets('page pleine que le serveur répète : le bouton disparaît', (
+    tester,
+  ) async {
+    usePhoneScreen(tester, height: 3000);
+    final api = WalletApi(ledgerSize: 20)..ignorePaging = true;
+    await tester.pumpWidget(earningsApp(api));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Charger plus'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Charger plus'));
+    await tester.pumpAndSettle();
+    expect(find.text('Charger plus'), findsNothing);
+    expect(find.text('Mouvement 19'), findsOneWidget, reason: 'sans doublon');
   });
 
   testWidgets('soldes, devise du pays, montants signés et couleurs', (

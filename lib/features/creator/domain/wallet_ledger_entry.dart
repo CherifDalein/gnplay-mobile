@@ -39,22 +39,13 @@ class WalletLedgerEntry {
     return WalletLedgerEntry(
       label: jsonString(json['description'], fallback: kind.fallbackLabel),
       id: jsonNullableString(json['id']),
-      createdAt: _parseUtc(json['created_at']),
+      createdAt: jsonUtcDate(json['created_at']),
       amount: amount,
       kind: kind,
       payoutId: referenceType == 'payout'
           ? jsonNullableString(json['reference_id'])
           : null,
     );
-  }
-
-  /// Le serveur renvoie des dates UTC ; sans indicateur de fuseau on les lit
-  /// quand même comme UTC (sinon elles seraient décalées).
-  static DateTime? _parseUtc(Object? raw) {
-    final text = jsonNullableString(raw);
-    if (text == null) return null;
-    final hasZone = RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(text);
-    return DateTime.tryParse(hasZone ? text : '${text}Z');
   }
 }
 

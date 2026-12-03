@@ -77,8 +77,8 @@ class PayoutRequestRecord {
       destinationPhone: jsonString(json['destination_phone'], fallback: ''),
       operator: jsonString(json['operator'], fallback: ''),
       failureReason: jsonNullableString(json['failure_reason']),
-      createdAt: jsonDate(json['created_at']) ?? DateTime.now(),
-      processedAt: jsonDate(json['processed_at']),
+      createdAt: jsonUtcDate(json['created_at']) ?? DateTime.now(),
+      processedAt: jsonUtcDate(json['processed_at']),
     );
   }
 }

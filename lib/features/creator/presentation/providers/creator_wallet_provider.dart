@@ -42,25 +42,33 @@ class WalletLedgerController
   /// Décalage côté serveur : nombre de lignes déjà reçues (avant tri/dédoublonnage).
   int _offset = 0;
 
+  /// Change à chaque rechargement : une page demandée avant lui est ignorée.
+  int _generation = 0;
+
   @override
   Future<WalletLedgerState> build() async {
+    final generation = ++_generation;
     _offset = 0;
     final page = await ref.watch(walletRepositoryProvider).loadLedger();
-    _offset = page.length;
+    if (generation == _generation) _offset = page.length;
+    // Une page plus longue que demandé : le serveur a ignoré `limit` et renvoie
+    // tout l'historique, il n'y a rien de plus à charger.
     return WalletLedgerState(
       entries: page,
-      hasMore: page.length >= ledgerPageSize,
+      hasMore: page.length == ledgerPageSize,
     );
   }
 
   Future<void> loadMore() async {
     final current = state.valueOrNull;
     if (current == null || !current.hasMore || current.loadingMore) return;
+    final generation = _generation;
     state = AsyncData(current.copyWith(loadingMore: true, clearError: true));
     try {
       final page = await ref
           .read(walletRepositoryProvider)
           .loadLedger(offset: _offset);
+      if (generation != _generation) return;
       _offset += page.length;
       final seen = {
         for (final e in current.entries)
@@ -73,10 +81,13 @@ class WalletLedgerController
       state = AsyncData(
         WalletLedgerState(
           entries: sortLedger([...current.entries, ...fresh]),
-          hasMore: page.length >= ledgerPageSize,
+          // Plus rien à charger si le serveur a ignoré `offset` (page sans
+          // nouveauté) ou `limit` (page trop longue).
+          hasMore: fresh.isNotEmpty && page.length == ledgerPageSize,
         ),
       );
     } catch (error) {
+      if (generation != _generation) return;
       state = AsyncData(
         current.copyWith(loadingMore: false, loadMoreError: error),
       );

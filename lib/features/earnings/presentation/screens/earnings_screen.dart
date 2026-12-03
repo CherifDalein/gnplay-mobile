@@ -289,8 +289,8 @@ class _BalanceCards extends StatelessWidget {
                 withCurrency: false,
               ),
               caption: '$currency · gains nets',
-              labelColor: const Color(0xBFFFFFFF),
-              captionColor: const Color(0x99FFFFFF),
+              labelColor: AppColors.onBrand75,
+              captionColor: AppColors.onBrand60,
               valueColor: AppColors.accent300,
               trailing: InkWell(
                 onTap: onInfoTap,
@@ -466,7 +466,7 @@ class _LedgerTile extends StatelessWidget {
         foreground: AppColors.success,
       ),
       WalletLedgerKind.payout => const _LedgerColors(
-        background: Color(0x2EA8123B),
+        background: AppColors.brandTint18,
         foreground: AppColors.brand500,
       ),
       WalletLedgerKind.topup => const _LedgerColors(
