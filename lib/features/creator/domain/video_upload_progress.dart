@@ -25,6 +25,7 @@ class VideoUploadProgress {
     this.bytesPerSecond,
     this.processingPercent = 0,
     this.videoId,
+    this.title,
     this.error,
     this.canResume = false,
     this.failedAt,
@@ -42,6 +43,9 @@ class VideoUploadProgress {
   final double? bytesPerSecond;
   final int processingPercent;
   final String? videoId;
+
+  /// Titre de la vidéo en cours d'envoi (affiché sur le brouillon).
+  final String? title;
   final Object? error;
 
   /// Vrai après un échec pendant l'envoi des parties ou la finalisation :
@@ -88,6 +92,7 @@ class VideoUploadProgress {
     double? Function()? bytesPerSecond,
     int? processingPercent,
     String? videoId,
+    String? title,
     Object? error,
     bool? canResume,
     UploadPhase? failedAt,
@@ -103,6 +108,7 @@ class VideoUploadProgress {
           : this.bytesPerSecond,
       processingPercent: processingPercent ?? this.processingPercent,
       videoId: videoId ?? this.videoId,
+      title: title ?? this.title,
       error: error,
       canResume: canResume ?? false,
       failedAt: failedAt,

@@ -867,6 +867,19 @@ class _UploadingStep extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
+          if (failed && (progress.title ?? '').isNotEmpty) ...[
+            Text(
+              'Brouillon · ${progress.title}',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.label.copyWith(
+                color: AppColors.text1,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
           Text(
             status,
             textAlign: TextAlign.center,
@@ -893,8 +906,9 @@ class _UploadingStep extends StatelessWidget {
               tone: GnBannerTone.danger,
               title: 'L’envoi s’est arrêté à $percent %',
               message:
-                  '$errorMessage Les parties déjà envoyées sont conservées : '
-                  'la reprise continue là où l’envoi s’est arrêté.',
+                  '$errorMessage Votre vidéo reste en brouillon, avec les parties '
+                  'déjà envoyées : la reprise continue là où l’envoi s’est '
+                  'arrêté.',
             ),
             const SizedBox(height: 18),
             GnButton(label: 'Reprendre l’envoi', onPressed: onResume),
