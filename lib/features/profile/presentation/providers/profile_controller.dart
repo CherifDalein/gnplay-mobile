@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/repositories.dart';
 import '../../../auth/domain/user_read.dart';
+import '../../domain/profile_validation.dart';
 import '../../../creator/presentation/providers/creator_dashboard_provider.dart';
 import 'current_user_provider.dart';
 
@@ -24,9 +25,18 @@ class ProfileController extends StateNotifier<AsyncValue<UserRead?>> {
   }) async {
     state = const AsyncLoading();
     final result = await AsyncValue.guard(() async {
+      // Un identifiant vide n'est jamais envoyé : `page_name` est UNIQUE en
+      // base et `""` ferait échouer le 2e compte concerné.
+      final cleanPage = pageName == null
+          ? null
+          : ProfileRules.normalizePageName(pageName);
       final user = await _ref
           .read(profileRepositoryProvider)
-          .update(fullName: fullName, pageName: pageName, bio: bio);
+          .update(
+            fullName: fullName?.trim(),
+            pageName: (cleanPage ?? '').isEmpty ? null : cleanPage,
+            bio: bio?.trim(),
+          );
       _refreshAccount();
       return user;
     });
