@@ -49,6 +49,20 @@ class ApiClient {
     bool authenticated = true,
   }) => _send('GET', path, query: query, authenticated: authenticated);
 
+  /// Lit un texte à une URL absolue déjà authentifiée par son propre jeton
+  /// (ex. manifeste HLS `?token=...`) : aucun en-tête d'accès n'est ajouté.
+  Future<String> getText(Uri url) async {
+    final response = await _execute(http.Request('GET', url), timeout);
+    if (response.statusCode >= 400) {
+      throw ApiException(
+        ApiErrorMessages.forKind(ApiErrorKind.unexpected),
+        kind: ApiErrorKind.unexpected,
+        statusCode: response.statusCode,
+      );
+    }
+    return utf8.decode(response.bodyBytes, allowMalformed: true);
+  }
+
   Future<Object?> post(
     String path, {
     Object? json,
