@@ -640,12 +640,38 @@ void main() {
           .toString();
       expect(orientations(), contains('landscapeLeft'));
       expect(orientations(), isNot(contains('portraitUp')));
+      String uiMode() => calls
+          .lastWhere((c) => c.method == 'SystemChrome.setEnabledSystemUIMode')
+          .arguments
+          .toString();
+      expect(uiMode(), contains('immersiveSticky'));
 
       await tester.tap(find.byKey(const Key('player-fullscreen')));
       await tester.pump();
       expect(find.byIcon(Icons.fullscreen), findsOneWidget);
       expect(orientations(), contains('portraitUp'));
       expect(orientations(), contains('landscapeRight'));
+      expect(uiMode(), contains('edgeToEdge'));
+    });
+
+    testWidgets('plein écran : la vidéo couvre tout l\'écran, sans zone sûre', (
+      tester,
+    ) async {
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+      addTearDown(tester.view.resetPadding);
+      await open(tester, size: const Size(800, 360));
+      final surface = find.byKey(const Key('player-surface'));
+      expect(tester.getSize(surface).height, lessThan(360));
+
+      await tester.tap(find.byKey(const Key('player-fullscreen')));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(surface), const Size(800, 360));
+      expect(tester.getTopLeft(surface), Offset.zero);
+
+      // Rotation pendant le plein écran : les barres sont remasquées.
+      await tester.tap(find.byKey(const Key('player-fullscreen')));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(surface).height, lessThan(360));
     });
 
     testWidgets('avancer de 10 s sans durée connue ne renvoie pas à 0', (
