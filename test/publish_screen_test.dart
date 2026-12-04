@@ -54,6 +54,12 @@ class UploadApi {
 
   /// Le serveur ne connaît plus l'envoi : la lecture des parties répond 404.
   bool uploadGone = false;
+
+  /// Statut de la lecture des parties quand [uploadGone] (404 par défaut).
+  int goneStatus = 404;
+
+  /// La lecture des parties répond 400 « NoSuchUpload » (envoi expiré).
+  bool noSuchUploadOnList = false;
   final Completer<void> hangGate = Completer();
 
   /// Réponses successives de `processing-status` (la dernière est répétée).
@@ -126,7 +132,12 @@ class UploadApi {
         confirmed[body['part_number'] as int] = body['etag'] as String;
         return jsonResponse({'status': 'confirmed'});
       case 'GET /api/v1/videos/upload/v1/parts':
-        if (uploadGone) return jsonResponse({'detail': 'Not Found'}, 404);
+        if (uploadGone || goneStatus != 404) {
+          return jsonResponse({'detail': 'Not Found'}, goneStatus);
+        }
+        if (noSuchUploadOnList) {
+          return jsonResponse({'detail': 'NoSuchUpload'}, 400);
+        }
         final numbers = confirmed.keys.toList()..sort();
         return jsonResponse({
           'parts': [

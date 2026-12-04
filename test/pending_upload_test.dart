@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gnplay/core/network/http_client_provider.dart';
 import 'package:gnplay/features/auth/presentation/providers/auth_controller.dart';
+import 'package:gnplay/features/auth/domain/user_read.dart';
 import 'package:gnplay/features/creator/domain/video_upload_progress.dart';
 import 'package:gnplay/features/creator/presentation/providers/creator_content_provider.dart';
 import 'package:gnplay/features/profile/presentation/providers/current_user_provider.dart';
@@ -20,21 +21,32 @@ import 'videos_support.dart' show testUser;
 void main() {
   late Directory dir;
   late File video;
+  late Directory drafts;
+  late PendingUploadStore store;
+
+  List<String> draftFiles() => drafts.existsSync()
+      ? drafts.listSync().map((e) => e.path.split('/').last).toList()
+      : [];
 
   setUp(() {
     seedSession();
     dir = Directory.systemTemp.createTempSync('gnplay_pending');
     video = File('${dir.path}/nuits.mp4')
       ..writeAsBytesSync(List.generate(10, (i) => i));
+    drafts = Directory('${dir.path}/support/pending_uploads');
+    store = PendingUploadStore(directory: () async => drafts);
   });
 
   tearDown(() => dir.deleteSync(recursive: true));
 
-  ProviderContainer boot(UploadApi api) {
+  ProviderContainer boot(UploadApi api, {Future<UserRead?>? user}) {
     final container = ProviderContainer(
       overrides: [
         httpClientProvider.overrideWithValue(api.client),
-        currentUserProvider.overrideWith((ref) async => testUser()),
+        pendingUploadStoreProvider.overrideWithValue(store),
+        currentUserProvider.overrideWith(
+          (ref) => user ?? Future.value(testUser()),
+        ),
       ],
     );
     addTearDown(container.dispose);
@@ -76,6 +88,8 @@ void main() {
     await until(() => api.confirmed.length == 2);
     first.dispose();
     api.hangGate.complete();
+    // Laisse finir le PUT resté suspendu de l'ancien « processus ».
+    await Future<void>.delayed(const Duration(milliseconds: 50));
   }
 
   test(
@@ -85,7 +99,7 @@ void main() {
       await interruptedUpload(api);
       expect(api.confirmed.keys.toSet(), {1, 3});
       expect(api.aborts, 0);
-      expect(await const PendingUploadStore().read(), isNotNull);
+      expect(await store.read(), isNotNull);
 
       api.putParts.clear();
       final second = boot(api);
@@ -112,7 +126,8 @@ void main() {
       ], reason: 'seule la partie manquante est renvoyée');
       expect(api.completedParts?.map((p) => p['PartNumber']), [1, 2, 3]);
       expect(api.count('POST /api/v1/videos/upload/init'), 1);
-      expect(await const PendingUploadStore().read(), isNull);
+      await until(() => draftFiles().isEmpty);
+      expect(await store.read(), isNull);
     },
   );
 
@@ -131,22 +146,23 @@ void main() {
         second.read(videoUploadControllerProvider).phase,
         UploadPhase.idle,
       );
-      await until(() => true);
-      expect(await const PendingUploadStore().read(), isNull);
+      await until(() => draftFiles().isEmpty);
+      expect(await store.read(), isNull);
     },
   );
 
   test('le brouillon d’un autre compte n’est pas proposé', () async {
     final api = UploadApi();
     await interruptedUpload(api);
-    await const PendingUploadStore().save(
+    final copyPath = (await store.read())!.filePath;
+    await store.save(
       PendingUpload(
         userId: 'autre-compte',
         videoId: 'v1',
         uploadId: 'up-1',
         chunkSize: 4,
         totalParts: 3,
-        filePath: video.path,
+        filePath: copyPath,
         fileName: 'nuits.mp4',
         fileSize: 10,
         title: 'Autre',
@@ -157,6 +173,8 @@ void main() {
     second.read(videoUploadControllerProvider);
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(second.read(videoUploadControllerProvider).phase, UploadPhase.idle);
+    await until(() => draftFiles().isEmpty);
+    expect(await store.read(), isNull);
   });
 
   test('envoi disparu côté serveur (404) : le brouillon est oublié', () async {
@@ -174,8 +192,8 @@ void main() {
       () =>
           second.read(videoUploadControllerProvider).phase == UploadPhase.idle,
     );
-    await until(() => true);
-    expect(await const PendingUploadStore().read(), isNull);
+    await until(() => draftFiles().isEmpty);
+    expect(await store.read(), isNull);
   });
 
   test(
@@ -183,7 +201,9 @@ void main() {
     () async {
       final api = UploadApi();
       await interruptedUpload(api);
-      video.deleteSync();
+      for (final f in drafts.listSync()) {
+        f.deleteSync();
+      }
       final second = boot(api);
       await signedIn(second);
       await until(() => second.read(videoUploadControllerProvider).canResume);
@@ -199,4 +219,98 @@ void main() {
       expect(api.aborts, 0);
     },
   );
+
+  test(
+    'compte connu tardivement : le brouillon apparaît dès qu’il l’est',
+    () async {
+      final api = UploadApi();
+      await interruptedUpload(api);
+      final late = Completer<UserRead?>();
+      final second = boot(api, user: late.future);
+      await signedIn(second);
+      second.read(videoUploadControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(
+        second.read(videoUploadControllerProvider).phase,
+        UploadPhase.idle,
+      );
+
+      late.complete(testUser());
+      await until(() => second.read(videoUploadControllerProvider).canResume);
+      expect(
+        second.read(videoUploadControllerProvider).title,
+        'Nuits de Conakry',
+      );
+    },
+  );
+
+  test('410 : envoi expiré, le brouillon est oublié', () async {
+    final api = UploadApi();
+    await interruptedUpload(api);
+    final expired = UploadApi()..goneStatus = 410;
+    final second = boot(expired);
+    await signedIn(second);
+    second.read(videoUploadControllerProvider);
+    await until(() => expired.count('GET /api/v1/videos/upload/v1/parts') == 1);
+    await until(() => draftFiles().isEmpty);
+    expect(await store.read(), isNull);
+    expect(second.read(videoUploadControllerProvider).phase, UploadPhase.idle);
+  });
+
+  test('400 NoSuchUpload à la reprise : plus rien à reprendre', () async {
+    final api = UploadApi();
+    await interruptedUpload(api);
+    final second = boot(api);
+    await signedIn(second);
+    await until(() => second.read(videoUploadControllerProvider).canResume);
+    api.noSuchUploadOnList = true;
+    await second.read(videoUploadControllerProvider.notifier).resume();
+    final state = second.read(videoUploadControllerProvider);
+    expect(state.phase, UploadPhase.failed);
+    expect(state.canResume, isFalse);
+    await until(() => draftFiles().isEmpty);
+  });
+
+  test('double appui sur « Reprendre » : une seule reprise', () async {
+    final api = UploadApi();
+    await interruptedUpload(api);
+    api.putParts.clear();
+    final second = boot(api);
+    await signedIn(second);
+    await until(() => second.read(videoUploadControllerProvider).canResume);
+    final controller = second.read(videoUploadControllerProvider.notifier);
+    final listBefore = api.count('GET /api/v1/videos/upload/v1/parts');
+
+    await Future.wait([controller.resume(), controller.resume()]);
+    await until(
+      () =>
+          second.read(videoUploadControllerProvider).phase == UploadPhase.ready,
+    );
+    expect(api.count('GET /api/v1/videos/upload/v1/parts') - listBefore, 1);
+    expect(api.putParts, [2]);
+    expect(api.count('POST /api/v1/videos/upload/v1/complete'), 1);
+  });
+
+  test('sans copie possible, pas de brouillon mais l’envoi continue', () async {
+    final api = UploadApi();
+    // Dossier support inutilisable : un fichier occupe son emplacement.
+    File('${dir.path}/support').createSync(recursive: true);
+    final container = boot(api);
+    await signedIn(container);
+    await container
+        .read(videoUploadControllerProvider.notifier)
+        .uploadFile(file: pickedFile(), title: 'T', description: '', price: 0);
+    await until(
+      () =>
+          container.read(videoUploadControllerProvider).phase ==
+          UploadPhase.ready,
+    );
+    expect(api.completedParts, hasLength(3));
+    expect(await store.read(), isNull);
+    expect(
+      video.existsSync(),
+      isTrue,
+      reason: 'l’original n’est jamais touché',
+    );
+  });
 }

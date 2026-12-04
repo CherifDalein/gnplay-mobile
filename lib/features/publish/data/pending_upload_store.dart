@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Brouillon d'envoi : tout ce qu'il faut pour reprendre une vidéo dont
 /// l'envoi a été interrompu (application fermée, téléphone éteint) sans la
@@ -44,6 +46,18 @@ class PendingUpload {
   final int fileSize;
   final String title;
 
+  PendingUpload withFilePath(String path) => PendingUpload(
+    userId: userId,
+    videoId: videoId,
+    uploadId: uploadId,
+    chunkSize: chunkSize,
+    totalParts: totalParts,
+    filePath: path,
+    fileName: fileName,
+    fileSize: fileSize,
+    title: title,
+  );
+
   Map<String, dynamic> toJson() => {
     'user_id': userId,
     'video_id': videoId,
@@ -57,15 +71,30 @@ class PendingUpload {
   };
 }
 
+/// Dossier où vivent les copies des vidéos en brouillon : le dossier support
+/// de l'application, que le système ne vide pas (contrairement au cache où
+/// le sélecteur de fichiers dépose la vidéo choisie).
+typedef DraftDirectory = Future<Directory> Function();
+
+Future<Directory> _defaultDraftDirectory() async {
+  final support = await getApplicationSupportDirectory();
+  return Directory('${support.path}/pending_uploads');
+}
+
 /// Conserve sur l'appareil l'envoi en cours (un seul à la fois), pour qu'il
-/// survive à la fermeture de l'application.
+/// survive à la fermeture de l'application : ses informations (stockage
+/// sécurisé) et une copie de la vidéo (dossier support de l'app).
 class PendingUploadStore {
-  const PendingUploadStore({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+  const PendingUploadStore({
+    FlutterSecureStorage? storage,
+    DraftDirectory? directory,
+  }) : _storage = storage ?? const FlutterSecureStorage(),
+       _directory = directory ?? _defaultDraftDirectory;
 
   static const _key = 'gnplay_pending_upload';
 
   final FlutterSecureStorage _storage;
+  final DraftDirectory _directory;
 
   Future<PendingUpload?> read() async {
     try {
@@ -88,10 +117,48 @@ class PendingUploadStore {
     }
   }
 
+  /// Copie la vidéo dans le dossier support. Renvoie le chemin de la copie, ou
+  /// `null` si elle est impossible (disque plein…) : l'envoi continue alors
+  /// depuis le fichier d'origine, sans brouillon.
+  Future<String?> copyVideo(String sourcePath, String videoId) async {
+    try {
+      final dir = await _directory();
+      await dir.create(recursive: true);
+      final name = sourcePath.split(RegExp(r'[\\/]')).last;
+      final target = '${dir.path}/${videoId}_$name';
+      await File(sourcePath).copy(target);
+      return target;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Oublie le brouillon et supprime la copie de la vidéo (jamais le fichier
+  /// d'origine : seules les copies du dossier support sont effacées).
   Future<void> clear() async {
+    String? copy;
+    try {
+      final raw = await _storage.read(key: _key);
+      if (raw != null && raw.isNotEmpty) {
+        final path = (jsonDecode(raw) as Map<String, dynamic>)['file_path'];
+        if (path is String) copy = path;
+      }
+    } catch (_) {}
     try {
       await _storage.delete(key: _key);
     } catch (_) {}
+    if (copy != null) {
+      try {
+        await _deleteOwnedCopy(copy);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _deleteOwnedCopy(String path) async {
+    final dir = await _directory();
+    if (!path.startsWith('${dir.path}/')) return;
+    final file = File(path);
+    if (await file.exists()) await file.delete();
   }
 }
 

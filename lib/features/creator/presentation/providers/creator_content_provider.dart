@@ -273,7 +273,8 @@ class _UploadSession {
       partNumbers = [for (var i = 1; i <= pending.totalParts; i++) i],
       urls = {};
 
-  final PlatformFile file;
+  /// Remplacé par la copie du dossier support une fois le brouillon créé.
+  PlatformFile file;
   final String videoId;
   final String uploadId;
   final int chunkSize;
@@ -302,7 +303,15 @@ class _UploadSession {
 class VideoUploadController extends StateNotifier<VideoUploadProgress> {
   VideoUploadController(this._ref) : super(const VideoUploadProgress()) {
     unawaited(_restorePending());
+    // Le compte peut n'être connu qu'après la création du contrôleur (au
+    // démarrage, `GET /users/me` n'a pas encore répondu) : on retente dès
+    // qu'il est là, ou s'il change.
+    _ref.listen<AsyncValue<Object?>>(currentUserProvider, (_, next) {
+      if (next.valueOrNull != null) unawaited(_restorePending());
+    });
   }
+
+  bool _restoring = false;
 
   final Ref _ref;
 
@@ -325,16 +334,41 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
     }
   }
 
-  /// Retrouve, au démarrage, un envoi interrompu par la fermeture de l'app ou
-  /// l'extinction du téléphone : il réapparaît comme un brouillon à relancer
-  /// (rien ne repart tout seul), avec sa progression côté serveur.
+  /// Le serveur ne connaît plus cet envoi (404, 410 ou « NoSuchUpload ») :
+  /// il n'y a plus rien à reprendre.
+  bool _isUploadGone(Object error) =>
+      error is ApiException &&
+      (error.statusCode == 404 ||
+          error.statusCode == 410 ||
+          error.serverSays('NoSuchUpload'));
+
+  /// Retrouve un envoi interrompu par la fermeture de l'app ou l'extinction du
+  /// téléphone : il réapparaît comme un brouillon à relancer (rien ne repart
+  /// tout seul), avec sa progression côté serveur. Sans effet tant que le
+  /// compte n'est pas connu ; relancé quand il l'est.
   Future<void> _restorePending() async {
+    if (_restoring || _session != null || state.phase != UploadPhase.idle) {
+      return;
+    }
+    _restoring = true;
+    try {
+      await _restore();
+    } finally {
+      _restoring = false;
+    }
+  }
+
+  Future<void> _restore() async {
     final generation = _generation;
     final pending = await _store.read();
     if (pending == null || !_isCurrent(generation)) return;
-    final userId = await _currentUserId();
-    // Brouillon d'un autre compte : on n'y touche pas et on ne l'affiche pas.
-    if (userId != pending.userId || !_isCurrent(generation)) return;
+    final userId = (await _currentUserId());
+    if (userId == null || !_isCurrent(generation)) return;
+    if (userId != pending.userId) {
+      // Brouillon d'un autre compte : oublié, copie de la vidéo comprise.
+      await _store.clear();
+      return;
+    }
     if (state.phase != UploadPhase.idle) return;
 
     final session = _UploadSession.restored(pending);
@@ -360,8 +394,9 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
           .listConfirmedParts(pending.videoId);
       if (!_isCurrent(generation) || state.phase != UploadPhase.failed) return;
       for (final part in parts) {
-        if (part.etag.isNotEmpty)
+        if (part.etag.isNotEmpty) {
           session.confirmed[part.partNumber] = part.etag;
+        }
       }
       state = state.copyWith(
         phase: UploadPhase.failed,
@@ -372,8 +407,7 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
         uploadedBytes: session.confirmedBytes,
       );
     } catch (error) {
-      if (error is ApiException && error.statusCode == 404) {
-        // L'envoi n'existe plus côté serveur (expiré, supprimé ailleurs).
+      if (_isUploadGone(error)) {
         if (!_isCurrent(generation)) return;
         _session = null;
         unawaited(_store.clear());
@@ -458,25 +492,43 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
     );
     _session = session;
     state = state.copyWith(title: title);
-    // Brouillon conservé sur l'appareil : reprenable même si l'app est fermée.
-    // Impossible sans chemin de fichier (le contenu n'est alors qu'en mémoire).
+    // Brouillon conservé sur l'appareil, dès l'initialisation : reprenable même
+    // si l'app est fermée. Impossible sans chemin de fichier (contenu en
+    // mémoire seulement).
     final path = file.path;
     if (path != null) {
       final userId = await _currentUserId();
       if (userId != null && _isCurrent(generation)) {
-        await _persist(
-          PendingUpload(
-            userId: userId,
-            videoId: init.videoId,
-            uploadId: init.uploadId,
-            chunkSize: init.chunkSize,
-            totalParts: init.parts.length,
-            filePath: path,
-            fileName: file.name,
-            fileSize: file.size,
-            title: title,
-          ),
+        final draft = PendingUpload(
+          userId: userId,
+          videoId: init.videoId,
+          uploadId: init.uploadId,
+          chunkSize: init.chunkSize,
+          totalParts: init.parts.length,
+          filePath: path,
+          fileName: file.name,
+          fileSize: file.size,
+          title: title,
         );
+        await _persist(draft);
+        // Le fichier choisi est dans un cache que le système peut vider : on
+        // en garde une copie dans le dossier support de l'app.
+        final copy = await _store.copyVideo(path, init.videoId);
+        if (!_isCurrent(generation)) {
+          unawaited(_store.clear());
+          return;
+        }
+        if (copy != null) {
+          session.file = PlatformFile(
+            name: file.name,
+            size: file.size,
+            path: copy,
+          );
+          await _persist(draft.withFilePath(copy));
+        } else {
+          // Copie impossible (disque plein) : pas de brouillon fiable.
+          await _store.clear();
+        }
       }
     }
     if (!_isCurrent(generation)) return;
@@ -619,7 +671,7 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
     final session = _session;
     // 404 : la vidéo ou sa session d'envoi n'existe plus côté serveur, il n'y
     // a plus rien à reprendre.
-    final gone = error is ApiException && error.statusCode == 404;
+    final gone = _isUploadGone(error);
     if (gone) {
       _session = null;
       unawaited(_store.clear());
