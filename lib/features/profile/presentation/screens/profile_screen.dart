@@ -18,8 +18,22 @@ import '../providers/current_user_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/profile_controller.dart';
 
+/// Image choisie pour l'avatar : nom du fichier et chemin local.
+typedef PickedImage = ({String name, String path});
+
+Future<PickedImage?> _pickImageWithFilePicker() async {
+  final result = await FilePicker.pickFiles(type: FileType.image);
+  final file = result?.files.firstOrNull;
+  final path = file?.path;
+  if (file == null || path == null) return null;
+  return (name: file.name, path: path);
+}
+
 class ProfileScreen extends ConsumerStatefulWidget {
-  const ProfileScreen({super.key});
+  /// [pickImage] permet de remplacer le sélecteur de fichiers (tests).
+  const ProfileScreen({super.key, this.pickImage = _pickImageWithFilePicker});
+
+  final Future<PickedImage?> Function() pickImage;
 
   @override
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
@@ -241,17 +255,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Future<void> _pickAvatar(UserRead user) async {
-    final result = await FilePicker.pickFiles(type: FileType.image);
-    final picked = result?.files.firstOrNull;
-    final path = picked?.path;
-    if (picked == null || path == null || !mounted) {
+    final picked = await widget.pickImage();
+    if (picked == null || !mounted) {
       return;
     }
+    final path = picked.path;
     final file = File(path);
-    final problem = ProfileRules.validateAvatar(
-      fileName: picked.name,
-      bytes: await file.length(),
-    );
+    // Format d'abord (sans lire le fichier), puis taille.
+    final problem =
+        ProfileRules.validateAvatar(fileName: picked.name, bytes: 1) ??
+        ProfileRules.validateAvatar(
+          fileName: picked.name,
+          bytes: await file.length(),
+        );
     if (!mounted) return;
     if (problem != null) {
       showGnToast(context, problem, tone: GnToastTone.error);
@@ -277,7 +293,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     } else {
       showGnToast(
         context,
-        friendlyErrorMessage(error ?? 'avatar'),
+        error == null
+            ? 'L’envoi de la photo a échoué.'
+            : friendlyErrorMessage(error),
         tone: GnToastTone.error,
       );
     }
@@ -318,6 +336,7 @@ class _Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
+      key: const Key('profile-avatar'),
       onTap: isUploading ? null : onTap,
       customBorder: const CircleBorder(),
       child: Stack(
@@ -600,19 +619,29 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
       if (pageChanged && _looksLikePageNameConflict(error)) {
         _pageNameError = 'Cet identifiant est déjà pris, essayez-en un autre.';
       } else {
-        _submitError = friendlyErrorMessage(error ?? 'erreur');
+        _submitError = error == null
+            ? 'La modification a échoué.'
+            : friendlyErrorMessage(error);
+        if (pageChanged &&
+            error is ApiException &&
+            error.kind == ApiErrorKind.server) {
+          _submitError =
+              'Erreur serveur, l’identifiant est peut-être déjà pris.';
+        }
       }
     });
   }
 
-  /// Le backend ne signale pas clairement un `page_name` déjà pris : doublon
-  /// reconnu dans le texte, ou erreur 500 / 409 quand on vient de le changer.
+  /// Le backend ne signale pas clairement un `page_name` déjà pris : on ne
+  /// l'affiche sur le champ que pour un 409 ou un message qui parle de
+  /// `page_name` avec « unique », « already » ou « duplicate ». Un 500
+  /// générique reste une erreur globale (il peut être une vraie panne).
   bool _looksLikePageNameConflict(Object? error) {
     if (error is! ApiException) return false;
-    return error.statusCode == 409 ||
-        error.kind == ApiErrorKind.server ||
-        error.serverSays('page_name') ||
-        error.serverSays('already') ||
-        error.serverSays('duplicate');
+    if (error.statusCode == 409) return true;
+    return error.serverSays('page_name') &&
+        (error.serverSays('unique') ||
+            error.serverSays('already') ||
+            error.serverSays('duplicate'));
   }
 }

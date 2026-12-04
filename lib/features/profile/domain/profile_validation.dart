@@ -4,6 +4,9 @@
 class ProfileRules {
   const ProfileRules._();
 
+  // Seul le minimum du nom (6) vient du backend. Les autres limites (nom 80,
+  // identifiant 3-30, bio 300) sont des choix côté mobile : le backend ne les
+  // documente pas.
   static const minNameLength = 6;
   static const maxNameLength = 80;
   static const minPageNameLength = 3;

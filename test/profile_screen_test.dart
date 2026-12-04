@@ -87,7 +87,10 @@ void main() {
     late List<http.Request> patches;
     late Future<http.Response> Function(http.Request) onPatch;
 
-    Future<void> open(WidgetTester tester) async {
+    Future<void> open(
+      WidgetTester tester, {
+      Future<PickedImage?> Function()? pickImage,
+    }) async {
       patches = [];
       usePhoneScreen(tester, height: 1000);
       final client = MockClient((request) async {
@@ -105,7 +108,12 @@ void main() {
             httpClientProvider.overrideWithValue(client),
             currentUserProvider.overrideWith((ref) async => testUser()),
           ],
-          child: MaterialApp(theme: AppTheme.dark, home: const ProfileScreen()),
+          child: MaterialApp(
+            theme: AppTheme.dark,
+            home: pickImage == null
+                ? const ProfileScreen()
+                : ProfileScreen(pickImage: pickImage),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -181,7 +189,22 @@ void main() {
       expect(find.text('Modifier le profil'), findsNothing);
     });
 
-    testWidgets('identifiant déjà pris (500) : erreur sur le champ', (
+    testWidgets('identifiant déjà pris (409) : erreur sur le champ', (
+      tester,
+    ) async {
+      onPatch = (_) async => jsonResponse({'detail': 'Conflict'}, 409);
+      await open(tester);
+      await openSheet(tester);
+
+      await tester.enterText(field('Identifiant public'), 'mariama.films');
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('déjà pris, essayez'), findsOneWidget);
+      expect(find.text('Modifier le profil'), findsOneWidget);
+    });
+
+    testWidgets('erreur 500 sur l’identifiant : message global prudent', (
       tester,
     ) async {
       onPatch = (_) async => jsonResponse({'detail': 'Internal error'}, 500);
@@ -192,8 +215,26 @@ void main() {
       await tester.tap(find.text('Enregistrer'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('déjà pris'), findsOneWidget);
-      expect(find.text('Modifier le profil'), findsOneWidget);
+      expect(find.textContaining('peut-être déjà pris'), findsOneWidget);
+      expect(find.textContaining('déjà pris, essayez'), findsNothing);
+    });
+
+    testWidgets('avatar refusé (format) : toast, aucun envoi', (tester) async {
+      var uploads = 0;
+      onPatch = (_) async => jsonResponse(userJson());
+      await open(
+        tester,
+        pickImage: () async {
+          uploads++;
+          return (name: 'photo.gif', path: '/tmp/photo.gif');
+        },
+      );
+
+      await tester.tap(find.byKey(const Key('profile-avatar')));
+      await tester.pumpAndSettle();
+
+      expect(uploads, 1);
+      expect(find.textContaining('JPG ou PNG'), findsOneWidget);
     });
 
     testWidgets('autre erreur : message du serveur dans la feuille', (
