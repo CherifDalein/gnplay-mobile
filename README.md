@@ -41,5 +41,4 @@ providers Riverpod et écrans. Routage : `go_router` (`lib/core/router`).
 Aucune donnée d'exemple n'est affichée en cas d'erreur : les écrans montrent un
 état de chargement ou d'erreur avec relance.
 
-`CreatorRepository` regroupe encore tous les appels créateur (dashboard,
-vidéos, upload, portefeuille, retraits) ; à découper par domaine si elle grossit.
+État détaillé, tests, ce qui reste à faire et ce qui manque côté backend : voir [docs/ETAT_DU_PROJET.md](docs/ETAT_DU_PROJET.md).
