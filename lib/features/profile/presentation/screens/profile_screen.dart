@@ -2,15 +2,19 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/design_system/gn_design_system.dart';
 import '../../../auth/domain/user_read.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../creator/presentation/widgets/creator_content_widgets.dart';
 import '../../../creator/presentation/providers/creator_dashboard_provider.dart';
+import '../../domain/profile_validation.dart';
+import '../providers/current_user_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/profile_controller.dart';
 
@@ -26,45 +30,41 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<AsyncValue<UserRead?>>(profileControllerProvider, (
-      previous,
-      next,
-    ) {
-      next.whenOrNull(
-        error: (error, stackTrace) =>
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                backgroundColor: AppColors.danger,
-                content: Text(
-                  '$error',
-                  style: AppTextStyles.caption.copyWith(color: AppColors.text1),
-                ),
-              ),
-            ),
-      );
-    });
-
-    final dashboardState = ref.watch(creatorDashboardProvider);
-    final dashboard = dashboardState.valueOrNull;
-    if (dashboard == null) {
+    // Le profil vient de `GET /users/me`, pas du tableau de bord : une panne
+    // des statistiques ne doit jamais bloquer l'écran ni la déconnexion.
+    final userState = ref.watch(currentUserProvider);
+    final user = userState.valueOrNull;
+    final analytics = ref
+        .watch(creatorDashboardProvider)
+        .valueOrNull
+        ?.analytics;
+    if (user == null) {
       return Scaffold(
         backgroundColor: AppColors.bgApp,
         body: SafeArea(
           child: GnAppBackground(
-            child: dashboardState.hasError
-                ? GnAsyncError(
-                    message: friendlyErrorMessage(dashboardState.error!),
-                    onRetry: () => ref.invalidate(creatorDashboardProvider),
+            child: userState.hasError
+                ? Column(
+                    children: [
+                      Expanded(
+                        child: GnAsyncError(
+                          message: friendlyErrorMessage(userState.error!),
+                          onRetry: () => ref.invalidate(currentUserProvider),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                        child: _logoutButton(),
+                      ),
+                    ],
                   )
                 : const GnLoadingState(),
           ),
         ),
       );
     }
-    final user = dashboard.user;
     final unreadCount =
         ref.watch(unreadNotificationCountProvider).valueOrNull ?? 0;
-    final isLoggingOut = ref.watch(authControllerProvider).isLoading;
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
@@ -87,7 +87,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   _Avatar(
                     user: user,
                     isUploading: _uploadingAvatar,
-                    onTap: _pickAvatar,
+                    onTap: () => _pickAvatar(user),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -128,11 +128,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   IconButton(
                     onPressed: () => _openEditSheet(context, user),
-                    icon: const Icon(
-                      Icons.edit_outlined,
-                      color: AppColors.text3,
-                      size: 19,
-                    ),
+                    tooltip: 'Modifier le profil',
+                    icon: const GnLineIcon(GnLineIconData.edit, size: 19),
                   ),
                 ],
               ),
@@ -146,7 +143,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${dashboard.analytics.totalFollowers}',
+                            analytics == null
+                                ? '—'
+                                : '${analytics.totalFollowers}',
                             style: AppTextStyles.displayMd.copyWith(
                               color: AppColors.text1,
                               fontSize: 20,
@@ -172,7 +171,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${dashboard.analytics.totalVideos}',
+                            analytics == null
+                                ? '—'
+                                : '${analytics.totalVideos}',
                             style: AppTextStyles.displayMd.copyWith(
                               color: AppColors.text1,
                               fontSize: 20,
@@ -221,12 +222,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              GnButton(
-                label: isLoggingOut ? 'Déconnexion…' : 'Se déconnecter',
-                variant: GnButtonVariant.danger,
-                isLoading: isLoggingOut,
-                onPressed: isLoggingOut ? null : () => _logout(context),
-              ),
+              _logoutButton(),
             ],
           ),
         ),
@@ -234,16 +230,56 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Future<void> _pickAvatar() async {
+  Widget _logoutButton() {
+    final isLoggingOut = ref.watch(authControllerProvider).isLoading;
+    return GnButton(
+      label: isLoggingOut ? 'Déconnexion…' : 'Se déconnecter',
+      variant: GnButtonVariant.danger,
+      isLoading: isLoggingOut,
+      onPressed: isLoggingOut ? null : () => _logout(context),
+    );
+  }
+
+  Future<void> _pickAvatar(UserRead user) async {
     final result = await FilePicker.pickFiles(type: FileType.image);
-    final path = result?.files.firstOrNull?.path;
-    if (path == null || !mounted) {
+    final picked = result?.files.firstOrNull;
+    final path = picked?.path;
+    if (picked == null || path == null || !mounted) {
+      return;
+    }
+    final file = File(path);
+    final problem = ProfileRules.validateAvatar(
+      fileName: picked.name,
+      bytes: await file.length(),
+    );
+    if (!mounted) return;
+    if (problem != null) {
+      showGnToast(context, problem, tone: GnToastTone.error);
       return;
     }
     setState(() => _uploadingAvatar = true);
-    await ref.read(profileControllerProvider.notifier).uploadAvatar(File(path));
-    if (mounted) {
-      setState(() => _uploadingAvatar = false);
+    final notifier = ref.read(profileControllerProvider.notifier);
+    final ok = await notifier.uploadAvatar(file);
+    final error = ref.read(profileControllerProvider).error;
+    if (!mounted) return;
+    setState(() => _uploadingAvatar = false);
+    if (ok) {
+      // Même URL, nouvelle image : on oublie l'ancienne en cache.
+      final old = user.avatar;
+      if (old != null && old.isNotEmpty) {
+        PaintingBinding.instance.imageCache.evict(NetworkImage(old));
+      }
+      showGnToast(
+        context,
+        'Photo de profil mise à jour.',
+        tone: GnToastTone.success,
+      );
+    } else {
+      showGnToast(
+        context,
+        friendlyErrorMessage(error ?? 'avatar'),
+        tone: GnToastTone.error,
+      );
     }
   }
 
@@ -341,10 +377,11 @@ class _Avatar extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: AppColors.bgApp, width: 3),
               ),
-              child: const Icon(
-                Icons.add,
+              child: const GnLineIcon(
+                GnLineIconData.plus,
                 color: AppColors.textInverse,
                 size: 14,
+                strokeWidth: 2.4,
               ),
             ),
           ),
@@ -398,7 +435,11 @@ class _NavRow extends StatelessWidget {
               ),
               const SizedBox(width: 9),
             ],
-            const Icon(Icons.chevron_right, color: AppColors.text4, size: 18),
+            const GnLineIcon(
+              GnLineIconData.chevronRight,
+              color: AppColors.text4,
+              size: 18,
+            ),
           ],
         ),
       ),
@@ -419,6 +460,10 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
   late final TextEditingController _nameController;
   late final TextEditingController _pageNameController;
   late final TextEditingController _bioController;
+  String? _nameError;
+  String? _pageNameError;
+  String? _bioError;
+  String? _submitError;
 
   @override
   void initState() {
@@ -448,59 +493,126 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
         right: 20,
         bottom: MediaQuery.of(context).viewInsets.bottom + 20,
       ),
-      child: GnCard(
-        backgroundColor: AppColors.surface2,
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Modifier le profil',
-              style: AppTextStyles.heading.copyWith(color: AppColors.text1),
-            ),
-            const SizedBox(height: 14),
-            GnTextField(controller: _nameController, label: 'Nom complet'),
-            const SizedBox(height: 12),
-            GnTextField(
-              controller: _pageNameController,
-              label: 'Identifiant public (page_name)',
-            ),
-            const SizedBox(height: 12),
-            GnTextField(
-              controller: _bioController,
-              label: 'Bio',
-              minLines: 2,
-              maxLines: 4,
-            ),
-            const SizedBox(height: 16),
-            GnButton(
-              label: 'Enregistrer',
-              isLoading: state.isLoading,
-              onPressed: state.isLoading ? null : _submit,
-            ),
-          ],
+      child: SingleChildScrollView(
+        child: GnCard(
+          backgroundColor: AppColors.surface2,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Modifier le profil',
+                style: AppTextStyles.heading.copyWith(color: AppColors.text1),
+              ),
+              const SizedBox(height: 14),
+              GnTextField(
+                controller: _nameController,
+                label: 'Nom complet',
+                errorText: _nameError,
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: 12),
+              GnTextField(
+                controller: _pageNameController,
+                label: 'Identifiant public',
+                placeholder: 'mariama.films',
+                errorText: _pageNameError,
+                textInputAction: TextInputAction.next,
+                inputFormatters: [
+                  FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                ],
+              ),
+              const SizedBox(height: 12),
+              GnTextField(
+                controller: _bioController,
+                label: 'Bio',
+                errorText: _bioError,
+                minLines: 2,
+                maxLines: 4,
+              ),
+              if (_submitError != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _submitError!,
+                  style: AppTextStyles.caption.copyWith(
+                    color: AppColors.danger,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              GnButton(
+                label: 'Enregistrer',
+                isLoading: state.isLoading,
+                onPressed: state.isLoading ? null : _submit,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Future<void> _submit() async {
+    final user = widget.user;
     final name = _nameController.text.trim();
-    if (name.isEmpty) {
+    final pageName = ProfileRules.normalizePageName(_pageNameController.text);
+    final bio = _bioController.text.trim();
+
+    final nameChanged = name != user.fullName;
+    final pageChanged = pageName != (user.pageName ?? '');
+    final bioChanged = bio != (user.bio ?? '');
+
+    // On ne contrôle que ce qui change : un ancien identifiant qui ne
+    // respecterait pas les règles actuelles ne bloque pas le reste.
+    setState(() {
+      _submitError = null;
+      _nameError = nameChanged ? ProfileRules.validateName(name) : null;
+      _pageNameError = pageChanged
+          ? ProfileRules.validatePageName(pageName, current: user.pageName)
+          : null;
+      _bioError = bioChanged ? ProfileRules.validateBio(bio) : null;
+    });
+    if (_nameError != null || _pageNameError != null || _bioError != null) {
+      return;
+    }
+    if (!nameChanged && !pageChanged && !bioChanged) {
+      Navigator.of(context).pop();
       return;
     }
 
     final ok = await ref
         .read(profileControllerProvider.notifier)
         .updateProfile(
-          fullName: name,
-          pageName: _pageNameController.text.trim(),
-          bio: _bioController.text.trim(),
+          fullName: nameChanged ? name : null,
+          pageName: pageChanged ? pageName : null,
+          bio: bioChanged ? bio : null,
         );
+    if (!mounted) return;
 
-    if (ok && mounted) {
+    if (ok) {
+      showGnToast(context, 'Profil mis à jour.', tone: GnToastTone.success);
       Navigator.of(context).pop();
+      return;
     }
+    final error = ref.read(profileControllerProvider).error;
+    setState(() {
+      if (pageChanged && _looksLikePageNameConflict(error)) {
+        _pageNameError = 'Cet identifiant est déjà pris, essayez-en un autre.';
+      } else {
+        _submitError = friendlyErrorMessage(error ?? 'erreur');
+      }
+    });
+  }
+
+  /// Le backend ne signale pas clairement un `page_name` déjà pris : doublon
+  /// reconnu dans le texte, ou erreur 500 / 409 quand on vient de le changer.
+  bool _looksLikePageNameConflict(Object? error) {
+    if (error is! ApiException) return false;
+    return error.statusCode == 409 ||
+        error.kind == ApiErrorKind.server ||
+        error.serverSays('page_name') ||
+        error.serverSays('already') ||
+        error.serverSays('duplicate');
   }
 }

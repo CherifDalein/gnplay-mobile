@@ -1,0 +1,214 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gnplay/core/network/http_client_provider.dart';
+import 'package:gnplay/core/theme/app_theme.dart';
+import 'package:gnplay/features/profile/domain/profile_validation.dart';
+import 'package:gnplay/features/profile/presentation/providers/current_user_provider.dart';
+import 'package:gnplay/features/profile/presentation/screens/profile_screen.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'creator_dashboard_support.dart';
+import 'support/api_test_support.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('ProfileRules', () {
+    test('nom : 6 caractères minimum', () {
+      expect(ProfileRules.validateName('  '), isNotNull);
+      expect(ProfileRules.validateName('Fatou'), isNotNull);
+      expect(ProfileRules.validateName('Fatou Bah'), isNull);
+    });
+
+    test('identifiant : vide accepté seulement s’il n’existait pas', () {
+      expect(ProfileRules.validatePageName(''), isNull);
+      expect(ProfileRules.validatePageName('', current: 'mariama'), isNotNull);
+    });
+
+    test('identifiant : « @ » ignoré, caractères et longueur contrôlés', () {
+      expect(
+        ProfileRules.normalizePageName(' @mariama.films '),
+        'mariama.films',
+      );
+      expect(ProfileRules.validatePageName('@mariama.films'), isNull);
+      expect(ProfileRules.validatePageName('ab'), isNotNull);
+      expect(ProfileRules.validatePageName('a' * 31), isNotNull);
+      expect(ProfileRules.validatePageName('ma riama'), isNotNull);
+      expect(ProfileRules.validatePageName('mariamé'), isNotNull);
+    });
+
+    test('bio : 300 caractères maximum', () {
+      expect(ProfileRules.validateBio('a' * 300), isNull);
+      expect(ProfileRules.validateBio('a' * 301), isNotNull);
+    });
+
+    test('avatar : format puis taille', () {
+      expect(
+        ProfileRules.validateAvatar(fileName: 'a.PNG', bytes: 1000),
+        isNull,
+      );
+      expect(
+        ProfileRules.validateAvatar(fileName: 'a.jpeg', bytes: 1000),
+        isNull,
+      );
+      expect(
+        ProfileRules.validateAvatar(fileName: 'a.gif', bytes: 1000),
+        isNotNull,
+      );
+      expect(
+        ProfileRules.validateAvatar(fileName: 'a', bytes: 1000),
+        isNotNull,
+      );
+      expect(
+        ProfileRules.validateAvatar(fileName: 'a.jpg', bytes: 0),
+        isNotNull,
+      );
+      expect(
+        ProfileRules.validateAvatar(
+          fileName: 'a.jpg',
+          bytes: ProfileRules.maxAvatarBytes + 1,
+        ),
+        contains('2 Mo'),
+      );
+      expect(
+        ProfileRules.validateAvatar(
+          fileName: 'a.jpg',
+          bytes: ProfileRules.maxAvatarBytes,
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('ProfileScreen', () {
+    late List<http.Request> patches;
+    late Future<http.Response> Function(http.Request) onPatch;
+
+    Future<void> open(WidgetTester tester) async {
+      patches = [];
+      usePhoneScreen(tester, height: 1000);
+      final client = MockClient((request) async {
+        if (request.method == 'PATCH' &&
+            request.url.path == '/api/v1/users/me') {
+          patches.add(request);
+          return onPatch(request);
+        }
+        // Tableau de bord, soldes, notifications : tout échoue.
+        return jsonResponse({'detail': 'boom'}, 500);
+      });
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            httpClientProvider.overrideWithValue(client),
+            currentUserProvider.overrideWith((ref) async => testUser()),
+          ],
+          child: MaterialApp(theme: AppTheme.dark, home: const ProfileScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openSheet(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Modifier le profil'));
+      await tester.pumpAndSettle();
+    }
+
+    Finder field(String label) => find.widgetWithText(TextFormField, label);
+
+    setUp(() {
+      GoogleFonts.config.allowRuntimeFetching = false;
+      seedSession();
+      onPatch = (_) async => jsonResponse(userJson());
+    });
+
+    testWidgets('s’affiche et permet de se déconnecter même si le tableau de '
+        'bord échoue', (tester) async {
+      await open(tester);
+
+      expect(find.text('Mariama Diallo'), findsOneWidget);
+      expect(find.text('—'), findsNWidgets(2));
+      expect(find.text('Se déconnecter'), findsOneWidget);
+    });
+
+    testWidgets('nom trop court : message, aucun appel', (tester) async {
+      await open(tester);
+      await openSheet(tester);
+
+      await tester.enterText(field('Nom complet'), 'Fatou');
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('au moins 6 caractères'), findsOneWidget);
+      expect(patches, isEmpty);
+    });
+
+    testWidgets('identifiant invalide : message, aucun appel', (tester) async {
+      await open(tester);
+      await openSheet(tester);
+
+      await tester.enterText(field('Identifiant public'), 'ab');
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('entre 3 et 30'), findsOneWidget);
+      expect(patches, isEmpty);
+    });
+
+    testWidgets('n’envoie que les champs modifiés, sans « @ »', (tester) async {
+      await open(tester);
+      await openSheet(tester);
+
+      await tester.enterText(field('Identifiant public'), '@mariama.films');
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+
+      expect(patches, hasLength(1));
+      expect(bodyOf(patches.single), {'page_name': 'mariama.films'});
+      expect(find.text('Modifier le profil'), findsNothing);
+    });
+
+    testWidgets('rien de modifié : on ferme sans appel', (tester) async {
+      await open(tester);
+      await openSheet(tester);
+
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+
+      expect(patches, isEmpty);
+      expect(find.text('Modifier le profil'), findsNothing);
+    });
+
+    testWidgets('identifiant déjà pris (500) : erreur sur le champ', (
+      tester,
+    ) async {
+      onPatch = (_) async => jsonResponse({'detail': 'Internal error'}, 500);
+      await open(tester);
+      await openSheet(tester);
+
+      await tester.enterText(field('Identifiant public'), 'mariama.films');
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('déjà pris'), findsOneWidget);
+      expect(find.text('Modifier le profil'), findsOneWidget);
+    });
+
+    testWidgets('autre erreur : message du serveur dans la feuille', (
+      tester,
+    ) async {
+      onPatch = (_) async => jsonResponse({'detail': 'Boom'}, 500);
+      await open(tester);
+      await openSheet(tester);
+
+      await tester.enterText(field('Bio'), 'Documentariste');
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('déjà pris'), findsNothing);
+      expect(find.text('Modifier le profil'), findsOneWidget);
+    });
+  });
+}
