@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/locale/currency_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/design_system/gn_design_system.dart';
+import '../../../creator/domain/video_upload_progress.dart';
 import '../../../creator/domain/video_with_stats.dart';
 import '../../../creator/presentation/providers/creator_content_provider.dart';
 import '../../../creator/presentation/widgets/creator_content_widgets.dart'
@@ -156,6 +157,7 @@ class _VideosScreenState extends ConsumerState<VideosScreen>
                       )
                     : null,
               ),
+              const _DraftUploadBanner(),
               Expanded(
                 child: RefreshIndicator(
                   color: AppColors.accent500,
@@ -315,6 +317,34 @@ class _VideosScreenState extends ConsumerState<VideosScreen>
           'Aucune de vos vidéos n’est dans cette catégorie pour le moment.',
       actionLabel: 'Voir toutes les vidéos',
       onAction: () => _setFilter(VideoFilter.all),
+    );
+  }
+}
+
+/// Envoi interrompu, gardé en brouillon : on le retrouve ici et on choisit de
+/// le relancer depuis l'écran Publier.
+class _DraftUploadBanner extends ConsumerWidget {
+  const _DraftUploadBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final upload = ref.watch(videoUploadControllerProvider);
+    if (upload.phase != UploadPhase.failed || !upload.canResume) {
+      return const SizedBox.shrink();
+    }
+    final title = (upload.title ?? '').isEmpty ? 'Vidéo' : upload.title!;
+    final percent = (upload.uploadFraction * 100).floor();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+      child: GnBanner(
+        tone: GnBannerTone.info,
+        title: 'Envoi en brouillon · $percent %',
+        message:
+            '« $title » n’a pas fini de s’envoyer. Reprenez-le quand '
+            'vous voulez : il repart là où il s’est arrêté.',
+        actionLabel: 'Reprendre l’envoi',
+        onAction: () => context.go('/publish'),
+      ),
     );
   }
 }

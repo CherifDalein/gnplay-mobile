@@ -9,6 +9,8 @@ import '../../../../core/network/api_exception.dart';
 import '../../../../core/network/repositories.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../auth/presentation/providers/token_storage_provider.dart';
+import '../../../profile/presentation/providers/current_user_provider.dart';
+import '../../../publish/data/pending_upload_store.dart';
 import '../../../publish/data/upload_repository.dart';
 import '../../../videos/data/video_repository.dart';
 import '../../domain/video_analytics.dart';
@@ -256,6 +258,21 @@ class _UploadSession {
   }) : partNumbers = [for (final part in parts) part.partNumber],
        urls = {for (final part in parts) part.partNumber: part.uploadUrl};
 
+  /// Session retrouvée après un redémarrage : pas d'URL (elles sont
+  /// redemandées à la reprise) ni de partie confirmée connue (relue chez le
+  /// serveur).
+  _UploadSession.restored(PendingUpload pending)
+    : file = PlatformFile(
+        name: pending.fileName,
+        size: pending.fileSize,
+        path: pending.filePath,
+      ),
+      videoId = pending.videoId,
+      uploadId = pending.uploadId,
+      chunkSize = pending.chunkSize,
+      partNumbers = [for (var i = 1; i <= pending.totalParts; i++) i],
+      urls = {};
+
   final PlatformFile file;
   final String videoId;
   final String uploadId;
@@ -283,7 +300,9 @@ class _UploadSession {
 }
 
 class VideoUploadController extends StateNotifier<VideoUploadProgress> {
-  VideoUploadController(this._ref) : super(const VideoUploadProgress());
+  VideoUploadController(this._ref) : super(const VideoUploadProgress()) {
+    unawaited(_restorePending());
+  }
 
   final Ref _ref;
 
@@ -295,6 +314,79 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
   _UploadSession? _session;
 
   bool _isCurrent(int generation) => mounted && generation == _generation;
+
+  PendingUploadStore get _store => _ref.read(pendingUploadStoreProvider);
+
+  Future<String?> _currentUserId() async {
+    try {
+      return (await _ref.read(currentUserProvider.future))?.id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Retrouve, au démarrage, un envoi interrompu par la fermeture de l'app ou
+  /// l'extinction du téléphone : il réapparaît comme un brouillon à relancer
+  /// (rien ne repart tout seul), avec sa progression côté serveur.
+  Future<void> _restorePending() async {
+    final generation = _generation;
+    final pending = await _store.read();
+    if (pending == null || !_isCurrent(generation)) return;
+    final userId = await _currentUserId();
+    // Brouillon d'un autre compte : on n'y touche pas et on ne l'affiche pas.
+    if (userId != pending.userId || !_isCurrent(generation)) return;
+    if (state.phase != UploadPhase.idle) return;
+
+    final session = _UploadSession.restored(pending);
+    _session = session;
+    state = VideoUploadProgress(
+      phase: UploadPhase.failed,
+      failedAt: UploadPhase.uploadingParts,
+      canResume: true,
+      videoId: pending.videoId,
+      title: pending.title.isEmpty ? pending.fileName : pending.title,
+      totalParts: pending.totalParts,
+      totalBytes: pending.fileSize,
+      error: const ApiException(
+        'L’envoi a été interrompu (application fermée ou téléphone éteint).',
+        kind: ApiErrorKind.unexpected,
+      ),
+    );
+
+    // Progression réelle, si le réseau répond.
+    try {
+      final parts = await _ref
+          .read(uploadRepositoryProvider)
+          .listConfirmedParts(pending.videoId);
+      if (!_isCurrent(generation) || state.phase != UploadPhase.failed) return;
+      for (final part in parts) {
+        if (part.etag.isNotEmpty)
+          session.confirmed[part.partNumber] = part.etag;
+      }
+      state = state.copyWith(
+        phase: UploadPhase.failed,
+        failedAt: UploadPhase.uploadingParts,
+        canResume: true,
+        error: state.error,
+        uploadedParts: session.confirmed.length,
+        uploadedBytes: session.confirmedBytes,
+      );
+    } catch (error) {
+      if (error is ApiException && error.statusCode == 404) {
+        // L'envoi n'existe plus côté serveur (expiré, supprimé ailleurs).
+        if (!_isCurrent(generation)) return;
+        _session = null;
+        unawaited(_store.clear());
+        state = const VideoUploadProgress();
+      }
+      // Autre erreur (hors-ligne) : le brouillon reste, sans pourcentage.
+    }
+  }
+
+  Future<void> _persist(PendingUpload? pending) async {
+    if (pending == null) return;
+    await _store.save(pending);
+  }
 
   void _update(int generation, VideoUploadProgress next) {
     if (_isCurrent(generation)) state = next;
@@ -365,6 +457,29 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
       parts: init.parts,
     );
     _session = session;
+    state = state.copyWith(title: title);
+    // Brouillon conservé sur l'appareil : reprenable même si l'app est fermée.
+    // Impossible sans chemin de fichier (le contenu n'est alors qu'en mémoire).
+    final path = file.path;
+    if (path != null) {
+      final userId = await _currentUserId();
+      if (userId != null && _isCurrent(generation)) {
+        await _persist(
+          PendingUpload(
+            userId: userId,
+            videoId: init.videoId,
+            uploadId: init.uploadId,
+            chunkSize: init.chunkSize,
+            totalParts: init.parts.length,
+            filePath: path,
+            fileName: file.name,
+            fileSize: file.size,
+            title: title,
+          ),
+        );
+      }
+    }
+    if (!_isCurrent(generation)) return;
     await _transfer(generation, session);
   }
 
@@ -381,6 +496,7 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
     );
 
     try {
+      await _checkFileAvailable(session.file);
       final serverParts = await uploads.listConfirmedParts(session.videoId);
       for (final part in serverParts) {
         if (part.etag.isNotEmpty) {
@@ -410,6 +526,21 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
     }
     if (!_isCurrent(generation)) return;
     await _transfer(generation, session);
+  }
+
+  /// Après un redémarrage, le fichier a pu être supprimé ou remplacé (cache
+  /// vidé, vidéo modifiée) : on le vérifie avant de relancer l'envoi.
+  Future<void> _checkFileAvailable(PlatformFile file) async {
+    final path = file.path;
+    if (file.bytes != null || path == null) return;
+    final target = File(path);
+    if (!await target.exists() || await target.length() != file.size) {
+      throw const ApiException(
+        'Le fichier vidéo n’est plus disponible sur l’appareil. '
+        'Abandonnez cet envoi et choisissez de nouveau la vidéo.',
+        kind: ApiErrorKind.unexpected,
+      );
+    }
   }
 
   /// Envoie les parties manquantes de [session], finalise puis suit le
@@ -453,6 +584,7 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
       // À partir d'ici la vidéo existe pour de bon : une annulation ne doit
       // plus la supprimer, et il n'y a plus rien à reprendre.
       _session = null;
+      unawaited(_store.clear());
       _ref.invalidate(creatorVideosProvider);
 
       _update(
@@ -488,7 +620,10 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
     // 404 : la vidéo ou sa session d'envoi n'existe plus côté serveur, il n'y
     // a plus rien à reprendre.
     final gone = error is ApiException && error.statusCode == 404;
-    if (gone) _session = null;
+    if (gone) {
+      _session = null;
+      unawaited(_store.clear());
+    }
     state = state.copyWith(
       phase: UploadPhase.failed,
       error: error,
@@ -657,6 +792,8 @@ class VideoUploadController extends StateNotifier<VideoUploadProgress> {
   /// pour l'abandonner côté serveur.
   void reset() {
     _generation++;
+    // Plus de brouillon : l'envoi est terminé, annulé ou abandonné.
+    if (_session != null) unawaited(_store.clear());
     _session = null;
     state = const VideoUploadProgress();
   }

@@ -48,6 +48,14 @@ class UploadApi {
   /// Tant que cette porte est posée, les PUT attendent.
   Completer<void>? putGate;
 
+  /// Parties dont le PUT reste suspendu (téléphone éteint en plein envoi)
+  /// jusqu'à ce que [hangGate] soit libérée.
+  final Set<int> hangingParts = {};
+
+  /// Le serveur ne connaît plus l'envoi : la lecture des parties répond 404.
+  bool uploadGone = false;
+  final Completer<void> hangGate = Completer();
+
   /// Réponses successives de `processing-status` (la dernière est répétée).
   List<Map<String, Object?>> processing = [
     {'status': 'ready', 'progress': 100},
@@ -66,6 +74,7 @@ class UploadApi {
       final part = int.parse(path.split('part').last);
       final gate = putGate;
       if (gate != null) await gate.future;
+      if (hangingParts.contains(part)) await hangGate.future;
       if (failingParts.contains(part)) {
         return http.Response('unavailable', 503);
       }
@@ -117,6 +126,7 @@ class UploadApi {
         confirmed[body['part_number'] as int] = body['etag'] as String;
         return jsonResponse({'status': 'confirmed'});
       case 'GET /api/v1/videos/upload/v1/parts':
+        if (uploadGone) return jsonResponse({'detail': 'Not Found'}, 404);
         final numbers = confirmed.keys.toList()..sort();
         return jsonResponse({
           'parts': [

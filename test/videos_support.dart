@@ -133,6 +133,15 @@ class VideosApi {
     final path = request.url.path;
     final segments = path.split('/');
 
+    // La liste lit l'envoi en brouillon, donc la session : renouvelée ici.
+    if (key == 'POST /api/v1/auth/refresh-token') {
+      return jsonResponse({
+        'access_token': 'access-token',
+        'refresh_token': 'refresh-token',
+        'token_type': 'bearer',
+      });
+    }
+
     if (key == 'GET /api/v1/videos/mine') {
       final gate = listGate;
       if (gate != null) await gate.future;
