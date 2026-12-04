@@ -78,6 +78,20 @@ class AppNotification {
   /// Notification qui concerne un retrait (et non une vidéo).
   bool get isPayout => isPayoutCompleted || isPayoutFailed;
 
+  /// Écran à ouvrir en touchant la notification, ou null s'il n'y en a pas.
+  ///
+  /// `new_video` concerne une vidéo d'un autre créateur : elle n'est pas
+  /// ouvrable depuis l'app créateur.
+  String? get targetRoute {
+    if (isPayout) {
+      final id = payoutId;
+      return id == null || id.isEmpty ? null : '/payout/$id';
+    }
+    if (kind == NotificationKind.newVideo) return null;
+    final id = videoId;
+    return id == null || id.isEmpty ? null : '/videos/$id';
+  }
+
   factory AppNotification.fromJson(Map<String, dynamic> json) {
     return AppNotification(
       id: jsonString(json['id'], fallback: ''),

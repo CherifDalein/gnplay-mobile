@@ -3,9 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/repositories.dart';
 import '../../domain/app_notification.dart';
 
+/// Nombre de notifications demandées (« Voir plus » ajoute une page).
+const int notificationsPageSize = 100;
+
+final notificationsLimitProvider = StateProvider.autoDispose<int>(
+  (ref) => notificationsPageSize,
+);
+
 final notificationsProvider = FutureProvider.autoDispose<List<AppNotification>>(
   (ref) {
-    return ref.watch(notificationRepositoryProvider).list();
+    final limit = ref.watch(notificationsLimitProvider);
+    return ref.watch(notificationRepositoryProvider).list(limit: limit);
   },
 );
 
@@ -33,11 +41,10 @@ class NotificationMutationController extends StateNotifier<AsyncValue<void>> {
 
   Future<void> _run(Future<void> Function() action) async {
     state = const AsyncLoading();
-    final result = await AsyncValue.guard(() async {
-      await action();
-      _ref.invalidate(notificationsProvider);
-      _ref.invalidate(unreadNotificationCountProvider);
-    });
+    final result = await AsyncValue.guard(action);
+    // Succès ou échec : on relit le serveur pour que l'écran dise vrai.
+    _ref.invalidate(notificationsProvider);
+    _ref.invalidate(unreadNotificationCountProvider);
     if (mounted) state = result;
   }
 }

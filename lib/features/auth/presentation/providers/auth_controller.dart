@@ -99,18 +99,24 @@ class AuthController extends StateNotifier<AsyncValue<TokenResponse?>> {
   /// déconnecter en toutes circonstances.
   Future<void> logout() => _signOut(allDevices: false);
 
-  /// Révoque toutes les sessions du compte.
+  /// Révoque toutes les sessions du compte. Contrairement à [logout], une
+  /// erreur du serveur remonte à l'appelant et la session locale est gardée :
+  /// on ne doit pas faire croire que les autres appareils sont déconnectés.
   Future<void> logoutAllDevices() => _signOut(allDevices: true);
 
   Future<void> _signOut({required bool allDevices}) async {
     // Le refresh token tourne à chaque renouvellement : le stockage est la
     // seule source à jour.
     final current = await _tokenStorage.read();
+    if (allDevices) {
+      if (current != null) await _repository.logout(refreshToken: null);
+      await _tokenStorage.clear();
+      _set(null);
+      return;
+    }
     try {
       if (current != null) {
-        await _repository.logout(
-          refreshToken: allDevices ? null : current.refreshToken,
-        );
+        await _repository.logout(refreshToken: current.refreshToken);
       }
     } catch (_) {
       // Ignoré : la déconnexion locale prime.

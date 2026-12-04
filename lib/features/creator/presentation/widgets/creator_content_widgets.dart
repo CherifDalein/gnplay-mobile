@@ -2,9 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/design_system/gn_design_system.dart';
+
+// Ré-exporté : de nombreux écrans l'importent encore d'ici.
+export '../../../../shared/utils/error_message.dart';
 
 class GnVideoThumbnail extends StatelessWidget {
   const GnVideoThumbnail({
@@ -358,15 +360,6 @@ class GnAsyncError extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Message d'erreur affichable : celui d'une [ApiException] (déjà en français),
-/// sinon un texte générique — jamais le `toString()` brut d'une exception.
-String friendlyErrorMessage(Object error) {
-  if (error is ApiException && error.message.trim().isNotEmpty) {
-    return error.message;
-  }
-  return 'Une erreur inattendue est survenue.';
 }
 
 class _StripedPlaceholder extends StatelessWidget {

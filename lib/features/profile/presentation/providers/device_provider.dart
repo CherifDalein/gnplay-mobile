@@ -22,12 +22,15 @@ class DeviceRevokeController extends StateNotifier<AsyncValue<void>> {
 
   final Ref _ref;
 
-  Future<void> revoke(String deviceRowId) async {
+  /// Révoque l'appareil [deviceRowId] ; renvoie true si c'est fait.
+  /// L'erreur éventuelle reste lisible dans [state].
+  Future<bool> revoke(String deviceRowId) async {
     state = const AsyncLoading();
     final result = await AsyncValue.guard(() async {
       await _ref.read(deviceRepositoryProvider).revokeDevice(deviceRowId);
       _ref.invalidate(devicesProvider);
     });
     if (mounted) state = result;
+    return !result.hasError;
   }
 }
