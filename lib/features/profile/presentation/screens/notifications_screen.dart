@@ -3,10 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/utils/error_message.dart';
 import '../../../../shared/utils/relative_time.dart';
 import '../../../../shared/widgets/design_system/gn_design_system.dart';
-import '../../../creator/presentation/widgets/creator_content_widgets.dart'
-    show friendlyErrorMessage;
 import '../../domain/app_notification.dart';
 import '../providers/notification_provider.dart';
 
@@ -84,6 +83,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   notification: notification,
                   onTap: () => _open(notification),
                 ),
+            if (all.length >= ref.watch(notificationsLimitProvider))
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: GnButton(
+                  label: 'Voir plus',
+                  variant: GnButtonVariant.ghost,
+                  size: GnButtonSize.sm,
+                  expand: false,
+                  onPressed: () =>
+                      ref.read(notificationsLimitProvider.notifier).state +=
+                          notificationsPageSize,
+                ),
+              ),
           ],
         ),
       );
@@ -123,6 +135,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Future<void> _refresh() async {
     try {
       ref.invalidate(notificationsProvider);
+      ref.invalidate(unreadNotificationCountProvider);
       await ref.read(notificationsProvider.future);
     } catch (error) {
       if (!mounted) return;
@@ -144,18 +157,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Future<void> _open(AppNotification notification) async {
     final route = notification.targetRoute;
     if (notification.isUnread) {
-      // On n'attend pas la réponse du serveur pour ouvrir la destination.
-      final marking = ref
+      await ref
           .read(notificationMutationControllerProvider.notifier)
           .markRead(notification.id);
-      if (route == null) await marking;
-    }
-    if (!mounted) return;
-    if (route != null) {
-      context.push(route);
-    } else {
+      if (!mounted) return;
+      // L'échec est signalé, mais la destination s'ouvre quand même.
       _toastOnError();
     }
+    if (route != null && mounted) context.push(route);
   }
 
   void _toastOnError() {

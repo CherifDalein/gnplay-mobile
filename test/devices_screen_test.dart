@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gnplay/core/network/http_client_provider.dart';
 import 'package:gnplay/core/theme/app_theme.dart';
 import 'package:gnplay/shared/widgets/design_system/gn_button.dart';
+import 'package:gnplay/features/profile/presentation/providers/device_provider.dart';
 import 'package:gnplay/features/profile/presentation/screens/devices_screen.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -38,7 +41,11 @@ void main() {
   late Future<http.Response> Function(http.Request) onList;
   late Future<http.Response> Function(http.Request) onDelete;
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(
+    WidgetTester tester, {
+    Future<String> Function()? currentId,
+    bool settle = true,
+  }) async {
     deletes = [];
     seedSession(extra: {'gnplay_device_id': 'dev-me'});
     usePhoneScreen(tester, height: 1000);
@@ -54,11 +61,19 @@ void main() {
     });
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [httpClientProvider.overrideWithValue(client)],
+        overrides: [
+          httpClientProvider.overrideWithValue(client),
+          if (currentId != null)
+            currentDeviceIdProvider.overrideWith((ref) => currentId()),
+        ],
         child: MaterialApp(theme: AppTheme.dark, home: const DevicesScreen()),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
   }
 
   setUp(() {
@@ -148,4 +163,21 @@ void main() {
     expect(find.text('Appareil révoqué.'), findsNothing);
     await tester.pump(const Duration(seconds: 3));
   });
+
+  testWidgets(
+    'l’appareil courant n’a jamais de bouton, même si son identifiant arrive tard',
+    (tester) async {
+      final id = Completer<String>();
+      await open(tester, currentId: () => id.future, settle: false);
+      // Tant que l'identifiant est inconnu, aucune ligne (donc aucun bouton).
+      expect(find.text('Pixel de Mariama'), findsNothing);
+      expect(find.text('Révoquer'), findsNothing);
+
+      id.complete('dev-me');
+      await tester.pumpAndSettle();
+      expect(find.text('CET APPAREIL'), findsOneWidget);
+      expect(find.text('Révoquer'), findsOneWidget); // iPhone seulement
+      expect(deletes, isEmpty);
+    },
+  );
 }

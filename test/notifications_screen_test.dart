@@ -93,17 +93,20 @@ void main() {
   group('NotificationsScreen', () {
     late List<http.Request> patches;
     late Future<http.Response> Function() onList;
+    late List<Uri> listCalls;
     late Future<http.Response> Function(http.Request) onPatch;
     late String? location;
 
     Future<void> open(WidgetTester tester) async {
       patches = [];
+      listCalls = [];
       location = null;
       seedSession();
       usePhoneScreen(tester, height: 1000);
       final client = MockClient((request) async {
         if (request.method == 'GET' &&
             request.url.path == '/api/v1/notifications') {
+          listCalls.add(request.url);
           return onList();
         }
         if (request.method == 'PATCH') {
@@ -244,6 +247,38 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('unread-dot')), findsNWidgets(2));
       await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets(
+      'échec du marquage en ouvrant : erreur signalée, destination ouverte, état relu',
+      (tester) async {
+        onPatch = (_) async => jsonResponse({'detail': 'boom'}, 500);
+        await open(tester);
+        final before = listCalls.length;
+        await tester.tap(find.text('Vidéo prête'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(patches, hasLength(1));
+        expect(listCalls.length, greaterThan(before));
+        expect(location, '/videos/v1');
+        await tester.pumpAndSettle(const Duration(seconds: 3));
+      },
+    );
+
+    testWidgets('« Voir plus » demande la page suivante', (tester) async {
+      onList = () async => jsonResponse([
+        for (var i = 0; i < 100; i++) notifJson('n$i', 'x', 'Notif $i'),
+      ]);
+      await open(tester);
+      expect(listCalls.last.queryParameters['limit'], '100');
+      await tester.scrollUntilVisible(
+        find.text('Voir plus'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Voir plus'));
+      await tester.pumpAndSettle();
+      expect(listCalls.last.queryParameters['limit'], '200');
     });
   });
 }

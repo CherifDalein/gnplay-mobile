@@ -3,10 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/utils/error_message.dart';
 import '../../../../shared/utils/relative_time.dart';
 import '../../../../shared/widgets/design_system/gn_design_system.dart';
-import '../../../creator/presentation/widgets/creator_content_widgets.dart'
-    show friendlyErrorMessage;
 import '../../../auth/domain/device.dart';
 import '../providers/device_provider.dart';
 
@@ -28,7 +27,8 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   Widget build(BuildContext context) {
     final devicesState = ref.watch(devicesProvider);
     final devices = devicesState.valueOrNull;
-    final currentDeviceId = ref.watch(currentDeviceIdProvider).valueOrNull;
+    final currentDevice = ref.watch(currentDeviceIdProvider);
+    final currentDeviceId = currentDevice.valueOrNull;
     final activeCount = (devices ?? const <Device>[])
         .where((d) => d.isActive)
         .length;
@@ -40,7 +40,9 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
         message: friendlyErrorMessage(devicesState.error!),
         onRetry: () => ref.invalidate(devicesProvider),
       );
-    } else if (devices == null) {
+    } else if (devices == null || currentDevice.isLoading) {
+      // On attend aussi l'identifiant de cet appareil : sans lui, on ne
+      // saurait pas masquer « Révoquer » sur la ligne de l'appareil courant.
       body = const GnLoadingView();
     } else {
       body = RefreshIndicator(
@@ -121,6 +123,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   }
 
   Future<void> _confirmRevoke(Device device) async {
+    // Garde-fou : révoquer cet appareil laisserait l'app connectée sans
+    // appareil enregistré (lecture vidéo impossible).
+    if (device.deviceId == ref.read(currentDeviceIdProvider).valueOrNull) {
+      return;
+    }
     final name = _deviceLabel(device);
     final confirmed = await showGnConfirmSheet(
       context,

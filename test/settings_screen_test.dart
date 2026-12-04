@@ -28,10 +28,12 @@ void main() {
 
   group('SettingsScreen', () {
     late List<http.Request> logouts;
+    var logoutStatus = 200;
     String? location;
 
     Future<void> open(WidgetTester tester) async {
       logouts = [];
+      logoutStatus = 200;
       location = null;
       seedSession();
       usePhoneScreen(tester, height: 1000);
@@ -45,7 +47,12 @@ void main() {
         }
         if (request.url.path == '/api/v1/auth/logout') {
           logouts.add(request);
-          return jsonResponse({'message': 'ok'});
+          return jsonResponse(
+            logoutStatus == 200
+                ? {'message': 'ok'}
+                : {'detail': 'Serveur en panne'},
+            logoutStatus,
+          );
         }
         return jsonResponse({'detail': 'inconnu'}, 404);
       });
@@ -120,5 +127,25 @@ void main() {
       expect(bodyOf(logouts.single)['refresh_token'], 'r2');
       expect(location, '/login');
     });
+
+    testWidgets(
+      'déconnexion de tous les appareils en échec : erreur affichée, session gardée',
+      (tester) async {
+        await open(tester);
+        logoutStatus = 500;
+        await tester.tap(find.text('Se déconnecter de tous les appareils'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(GnButton, 'Déconnecter'));
+        await tester.pumpAndSettle();
+        expect(logouts, hasLength(1));
+        expect(location, isNull);
+        expect(find.textContaining('Serveur en panne'), findsOneWidget);
+        expect(
+          find.textContaining('n’ont pas été déconnectés'),
+          findsOneWidget,
+        );
+        await tester.pump(const Duration(seconds: 3));
+      },
+    );
   });
 }
