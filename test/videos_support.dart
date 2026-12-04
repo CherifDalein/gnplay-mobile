@@ -189,6 +189,7 @@ class FakeVideoController extends VideoPlayerController {
   bool disposed = false;
   bool looping = false;
   double volumeValue = 1;
+  double speedValue = 1;
   final List<Duration> seeks = [];
   Gate? initializeGate;
 
@@ -218,6 +219,11 @@ class FakeVideoController extends VideoPlayerController {
   @override
   Future<void> setLooping(bool looping) async {
     this.looping = looping;
+  }
+
+  @override
+  Future<void> setPlaybackSpeed(double speed) async {
+    speedValue = speed;
   }
 
   @override

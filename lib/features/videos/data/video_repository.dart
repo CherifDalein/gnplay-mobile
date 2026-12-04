@@ -2,6 +2,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../shared/utils/json_helpers.dart';
 import '../../auth/data/token_storage.dart';
+import '../../creator/domain/hls_variants.dart';
 import '../../creator/domain/video_analytics.dart';
 import '../../creator/domain/video_playback_access.dart';
 import '../../creator/domain/video_preview_generation.dart';
@@ -89,6 +90,18 @@ class VideoRepository {
       expiresAt: jsonDate(json['expires_at']),
       watermark: jsonNullableString(json['watermark']),
     );
+  }
+
+  /// Qualités proposées par le manifeste HLS maître. Liste vide si le flux
+  /// n'a qu'une seule qualité ou si le manifeste est illisible : le lecteur
+  /// masque alors simplement le choix de qualité.
+  Future<List<HlsVariant>> loadHlsVariants(String masterUrl) async {
+    try {
+      final master = Uri.parse(masterUrl);
+      return parseHlsVariants(await _api.getText(master), master);
+    } catch (_) {
+      return const [];
+    }
   }
 
   /// Relance le transcodage d'une vidéo en échec (le fichier source est

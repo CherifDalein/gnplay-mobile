@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gnplay/core/network/http_client_provider.dart';
 import 'package:gnplay/core/theme/app_theme.dart';
+import 'package:gnplay/features/creator/domain/hls_variants.dart';
 import 'package:gnplay/features/videos/presentation/providers/video_player_factory_provider.dart';
 import 'package:gnplay/features/videos/presentation/screens/full_video_player_screen.dart';
 import 'package:gnplay/shared/widgets/design_system/gn_design_system.dart';
@@ -442,6 +443,122 @@ void main() {
 
       expect(players.created, isEmpty);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  const masterManifest = '''#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360
+360p/index.m3u8?token=tok-1
+#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720
+720p/index.m3u8?token=tok-1
+''';
+
+  Future<void> openSettings(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('player-settings')));
+    await tester.pumpAndSettle();
+  }
+
+  group('analyse du manifeste', () {
+    final master = Uri.parse(
+      'https://api.test/api/v1/stream/v1/master.m3u8?token=t',
+    );
+
+    test('qualités triées de la plus haute à la plus basse', () {
+      final variants = parseHlsVariants(masterManifest, master);
+      expect(variants.map((v) => v.label), ['720p', '360p']);
+      expect(variants.first.url.path, '/api/v1/stream/v1/720p/index.m3u8');
+    });
+
+    test('une seule qualité ou texte invalide : rien à choisir', () {
+      expect(
+        parseHlsVariants(
+          '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1x1\na.m3u8',
+          master,
+        ),
+        isEmpty,
+      );
+      expect(parseHlsVariants('pas un manifeste', master), isEmpty);
+    });
+
+    test('le jeton du maître est repris si une URI l\'oublie', () {
+      final variants = parseHlsVariants(
+        '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1x360\na.m3u8\n'
+        '#EXT-X-STREAM-INF:BANDWIDTH=2,RESOLUTION=1x720\nb.m3u8',
+        master,
+      );
+      expect(variants.first.url.queryParameters['token'], 't');
+    });
+  });
+
+  group('vitesse, avance/recul, qualité', () {
+    testWidgets('changer la vitesse', (tester) async {
+      await open(tester);
+      expect(find.text('x1 · Auto'), findsOneWidget);
+
+      await openSettings(tester);
+      expect(find.byKey(const Key('quality-auto')), findsNothing);
+      await tester.tap(find.byKey(const Key('speed-1.5')));
+      await tester.pumpAndSettle();
+
+      expect(players.last!.speedValue, 1.5);
+      expect(find.text('x1.5 · Auto'), findsOneWidget);
+    });
+
+    testWidgets('avancer et reculer de 10 secondes', (tester) async {
+      await open(tester);
+      players.last!.emit(position: const Duration(seconds: 30));
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('player-skip-forward')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('player-skip-back')));
+      await tester.pump();
+
+      expect(players.last!.seeks, [
+        const Duration(seconds: 40),
+        const Duration(seconds: 30),
+      ]);
+    });
+
+    testWidgets('choisir une qualité reprend à la même seconde et vitesse', (
+      tester,
+    ) async {
+      api.overrides['GET /api/v1/stream/v1/master.m3u8'] = (_) async =>
+          http.Response(masterManifest, 200);
+      await open(tester);
+      await openSettings(tester);
+      await tester.tap(find.byKey(const Key('speed-2.0')));
+      await tester.pumpAndSettle();
+      players.last!.emit(position: const Duration(seconds: 25));
+      await tester.pump();
+
+      await openSettings(tester);
+      expect(find.byKey(const Key('quality-720')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('quality-360')));
+      await tester.pumpAndSettle();
+
+      expect(players.created, hasLength(2));
+      expect(players.urls.last.path, '/api/v1/stream/v1/360p/index.m3u8');
+      expect(players.created.first.disposed, isTrue);
+      final next = players.last!;
+      expect(next.seeks, [const Duration(seconds: 25)]);
+      expect(next.speedValue, 2.0);
+      expect(next.value.isPlaying, isTrue);
+      expect(find.text('x2 · 360p'), findsOneWidget);
+
+      // Retour en Auto : le manifeste maître est relu.
+      await openSettings(tester);
+      await tester.tap(find.byKey(const Key('quality-auto')));
+      await tester.pumpAndSettle();
+      expect(players.urls.last.path, '/api/v1/stream/v1/master.m3u8');
+    });
+
+    testWidgets('plein écran : bascule du bouton', (tester) async {
+      await open(tester);
+      expect(find.byIcon(Icons.fullscreen), findsOneWidget);
+      await tester.tap(find.byKey(const Key('player-fullscreen')));
+      await tester.pump();
+      expect(find.byIcon(Icons.fullscreen_exit), findsOneWidget);
     });
   });
 }
