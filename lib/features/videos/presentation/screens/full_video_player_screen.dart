@@ -78,6 +78,16 @@ class _FullVideoPlayerScreenState extends ConsumerState<FullVideoPlayerScreen> {
   Duration? _resumeAt;
   bool _resumePlaying = true;
   PlayerPrefs _prefs = const PlayerPrefs();
+  // Plein écran : la vidéo doit alors couvrir tout l'écran, sans marge de
+  // zone sûre (encoche, barre de navigation).
+  final ValueNotifier<bool> _fullscreen = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _fullscreen.dispose();
+    super.dispose();
+  }
+
   int _loadId = 0;
 
   @override
@@ -150,6 +160,7 @@ class _FullVideoPlayerScreenState extends ConsumerState<FullVideoPlayerScreen> {
         startAt: _resumeAt,
         startPlaying: _resumePlaying,
         prefs: _prefs,
+        fullscreenNotifier: _fullscreen,
         restoreOrientations: widget.restoreOrientations,
         renewing: _loading,
         hideDelay: widget.controlsHideDelay,
@@ -161,7 +172,17 @@ class _FullVideoPlayerScreenState extends ConsumerState<FullVideoPlayerScreen> {
 
     return Scaffold(
       backgroundColor: Colors.black,
-      body: SafeArea(child: child),
+      body: ValueListenableBuilder<bool>(
+        valueListenable: _fullscreen,
+        // Même structure dans les deux cas : le lecteur garde son état.
+        builder: (context, fullscreen, _) => SafeArea(
+          left: !fullscreen,
+          top: !fullscreen,
+          right: !fullscreen,
+          bottom: !fullscreen,
+          child: child,
+        ),
+      ),
     );
   }
 }
@@ -213,6 +234,7 @@ class _PlayerView extends ConsumerStatefulWidget {
     required this.startAt,
     required this.startPlaying,
     required this.prefs,
+    required this.fullscreenNotifier,
     required this.restoreOrientations,
     required this.renewing,
     required this.hideDelay,
@@ -226,6 +248,7 @@ class _PlayerView extends ConsumerStatefulWidget {
   final Duration? startAt;
   final bool startPlaying;
   final PlayerPrefs prefs;
+  final ValueNotifier<bool> fullscreenNotifier;
   final List<DeviceOrientation> restoreOrientations;
   final bool renewing;
   final Duration hideDelay;
@@ -238,7 +261,8 @@ class _PlayerView extends ConsumerStatefulWidget {
   ConsumerState<_PlayerView> createState() => _PlayerViewState();
 }
 
-class _PlayerViewState extends ConsumerState<_PlayerView> {
+class _PlayerViewState extends ConsumerState<_PlayerView>
+    with WidgetsBindingObserver {
   static const _watermarkPositions = [
     Alignment(-0.75, -0.7),
     Alignment(0.75, -0.7),
@@ -291,8 +315,15 @@ class _PlayerViewState extends ConsumerState<_PlayerView> {
   void initState() {
     super.initState();
     _speed = widget.prefs.speed;
+    WidgetsBinding.instance.addObserver(this);
     _fullscreen = widget.prefs.fullscreen;
-    if (_fullscreen) _applyFullscreen(true);
+    if (_fullscreen) {
+      _applyFullscreen(true);
+      // Après la construction : le parent est en train de se reconstruire.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => widget.fullscreenNotifier.value = true,
+      );
+    }
     _scheduleRenewal();
     if (_watermark.isNotEmpty) {
       _watermarkTimer = Timer.periodic(const Duration(seconds: 5), (_) {
@@ -308,8 +339,21 @@ class _PlayerViewState extends ConsumerState<_PlayerView> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     // Pendant un renouvellement, le nouveau lecteur reprend le plein écran.
-    if (_fullscreen && !_handOffFullscreen) _applyFullscreen(false);
+    if (_fullscreen && !_handOffFullscreen) {
+      _applyFullscreen(false);
+      // Le parent reprend ses marges de zone sûre (sans reconstruire pendant
+      // le démontage).
+      final notifier = widget.fullscreenNotifier;
+      scheduleMicrotask(() {
+        try {
+          notifier.value = false;
+        } catch (_) {
+          // Écran déjà fermé : rien à remettre à jour.
+        }
+      });
+    }
     _hideTimer?.cancel();
     _renewTimer?.cancel();
     _errorTimer?.cancel();
@@ -463,7 +507,17 @@ class _PlayerViewState extends ConsumerState<_PlayerView> {
     _showControls();
   }
 
+  /// La rotation fait parfois réapparaître la barre de navigation Android :
+  /// on remasque les barres à chaque changement de taille en plein écran.
+  @override
+  void didChangeMetrics() {
+    if (_fullscreen) _applyFullscreen(true);
+  }
+
   void _applyFullscreen(bool on) {
+    // Mode immersif complet : ni barre d'état ni barre de navigation (un
+    // glissement depuis le bord les montre brièvement, puis elles se
+    // remasquent). Hors plein écran, retour au mode de l'application.
     SystemChrome.setEnabledSystemUIMode(
       on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
     );
@@ -480,6 +534,7 @@ class _PlayerViewState extends ConsumerState<_PlayerView> {
   void _toggleFullscreen() {
     final on = !_fullscreen;
     _applyFullscreen(on);
+    widget.fullscreenNotifier.value = on;
     setState(() => _fullscreen = on);
     _showControls();
   }
