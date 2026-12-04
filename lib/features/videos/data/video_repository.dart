@@ -2,7 +2,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../shared/utils/json_helpers.dart';
 import '../../auth/data/token_storage.dart';
-import '../../creator/domain/hls_variants.dart';
+import '../../videos/domain/hls_variants.dart';
 import '../../creator/domain/video_analytics.dart';
 import '../../creator/domain/video_playback_access.dart';
 import '../../creator/domain/video_preview_generation.dart';

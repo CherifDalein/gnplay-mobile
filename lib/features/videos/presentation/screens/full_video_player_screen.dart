@@ -5,16 +5,33 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../core/network/repositories.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/design_system/gn_design_system.dart';
-import '../../../creator/domain/hls_variants.dart';
 import '../../../creator/domain/video_playback_access.dart';
-import '../../../../core/network/repositories.dart';
 import '../../../creator/presentation/providers/creator_content_provider.dart';
 import '../../../creator/presentation/widgets/creator_content_widgets.dart'
     show friendlyErrorMessage;
+import '../../domain/hls_variants.dart';
 import '../providers/video_player_factory_provider.dart';
 import '../video_formatters.dart';
+
+/// Réglages du spectateur à conserver quand la session est renouvelée (le
+/// lecteur est alors recréé) : vitesse, qualité choisie (hauteur et débit,
+/// null = Auto) et plein écran.
+class PlayerPrefs {
+  const PlayerPrefs({
+    this.speed = 1,
+    this.qualityHeight,
+    this.qualityBandwidth,
+    this.fullscreen = false,
+  });
+
+  final double speed;
+  final int? qualityHeight;
+  final int? qualityBandwidth;
+  final bool fullscreen;
+}
 
 /// Lecture de la vidéo complète et protégée (session HLS avec filigrane),
 /// ouverte à la demande depuis le détail vidéo.
@@ -32,7 +49,12 @@ class FullVideoPlayerScreen extends ConsumerStatefulWidget {
     required this.title,
     this.controlsHideDelay = const Duration(seconds: 3),
     this.renewMargin = const Duration(minutes: 1),
+    this.restoreOrientations = DeviceOrientation.values,
   });
+
+  /// Orientations autorisées en quittant le plein écran (l'application n'en
+  /// impose aucune : toutes).
+  final List<DeviceOrientation> restoreOrientations;
 
   final String videoId;
   final String title;
@@ -55,6 +77,7 @@ class _FullVideoPlayerScreenState extends ConsumerState<FullVideoPlayerScreen> {
   // Position et état à retrouver après un renouvellement de session.
   Duration? _resumeAt;
   bool _resumePlaying = true;
+  PlayerPrefs _prefs = const PlayerPrefs();
   int _loadId = 0;
 
   @override
@@ -92,10 +115,11 @@ class _FullVideoPlayerScreenState extends ConsumerState<FullVideoPlayerScreen> {
     }
   }
 
-  void _renew(Duration position, bool wasPlaying) {
+  void _renew(Duration position, bool wasPlaying, PlayerPrefs prefs) {
     if (_loading) return;
     _resumeAt = position;
     _resumePlaying = wasPlaying;
+    _prefs = prefs;
     _loadSession(keepPlayer: true);
   }
 
@@ -125,6 +149,8 @@ class _FullVideoPlayerScreenState extends ConsumerState<FullVideoPlayerScreen> {
         title: widget.title,
         startAt: _resumeAt,
         startPlaying: _resumePlaying,
+        prefs: _prefs,
+        restoreOrientations: widget.restoreOrientations,
         renewing: _loading,
         hideDelay: widget.controlsHideDelay,
         renewMargin: widget.renewMargin,
@@ -186,6 +212,8 @@ class _PlayerView extends ConsumerStatefulWidget {
     required this.title,
     required this.startAt,
     required this.startPlaying,
+    required this.prefs,
+    required this.restoreOrientations,
     required this.renewing,
     required this.hideDelay,
     required this.renewMargin,
@@ -197,10 +225,13 @@ class _PlayerView extends ConsumerStatefulWidget {
   final String title;
   final Duration? startAt;
   final bool startPlaying;
+  final PlayerPrefs prefs;
+  final List<DeviceOrientation> restoreOrientations;
   final bool renewing;
   final Duration hideDelay;
   final Duration renewMargin;
-  final void Function(Duration position, bool wasPlaying) onRenew;
+  final void Function(Duration position, bool wasPlaying, PlayerPrefs prefs)
+  onRenew;
   final VoidCallback onClose;
 
   @override
@@ -240,12 +271,28 @@ class _PlayerViewState extends ConsumerState<_PlayerView> {
   HlsVariant? _quality;
   bool _fullscreen = false;
   bool _switching = false;
+  bool _handOffFullscreen = false;
+
+  PlayerPrefs get _currentPrefs => PlayerPrefs(
+    speed: _speed,
+    qualityHeight: _quality?.height,
+    qualityBandwidth: _quality?.bandwidth,
+    fullscreen: _fullscreen,
+  );
+
+  void _renewWith(bool playing) {
+    _handOffFullscreen = true;
+    widget.onRenew(_lastPosition, playing, _currentPrefs);
+  }
 
   String get _watermark => widget.access.watermark?.trim() ?? '';
 
   @override
   void initState() {
     super.initState();
+    _speed = widget.prefs.speed;
+    _fullscreen = widget.prefs.fullscreen;
+    if (_fullscreen) _applyFullscreen(true);
     _scheduleRenewal();
     if (_watermark.isNotEmpty) {
       _watermarkTimer = Timer.periodic(const Duration(seconds: 5), (_) {
@@ -261,7 +308,8 @@ class _PlayerViewState extends ConsumerState<_PlayerView> {
 
   @override
   void dispose() {
-    if (_fullscreen) _applyFullscreen(false);
+    // Pendant un renouvellement, le nouveau lecteur reprend le plein écran.
+    if (_fullscreen && !_handOffFullscreen) _applyFullscreen(false);
     _hideTimer?.cancel();
     _renewTimer?.cancel();
     _errorTimer?.cancel();
@@ -290,7 +338,7 @@ class _PlayerViewState extends ConsumerState<_PlayerView> {
     final controller = _controller;
     final playing = _started && (controller?.value.isPlaying ?? false);
     controller?.pause();
-    widget.onRenew(_lastPosition, playing || _wasPlaying);
+    _renewWith(playing || _wasPlaying);
   }
 
   /// Les qualités viennent du manifeste maître ; sans choix possible (une
@@ -300,7 +348,23 @@ class _PlayerViewState extends ConsumerState<_PlayerView> {
         .read(videoRepositoryProvider)
         .loadHlsVariants(widget.access.url);
     if (!mounted) return;
+    final height = widget.prefs.qualityHeight;
+    final wanted = height == null
+        ? null
+        : variants.where((v) => v.height == height).fold<HlsVariant?>(null, (
+            best,
+            v,
+          ) {
+            // Même hauteur : le débit le plus proche de celui choisi.
+            if (best == null) return v;
+            final target = widget.prefs.qualityBandwidth ?? 0;
+            return (v.bandwidth - target).abs() <
+                    (best.bandwidth - target).abs()
+                ? v
+                : best;
+          });
     setState(() => _variants = variants);
+    if (wanted != null) await _setQuality(wanted);
   }
 
   Future<void> _initializePlayer(
@@ -364,7 +428,7 @@ class _PlayerViewState extends ConsumerState<_PlayerView> {
 
   /// Change de qualité en reprenant à la même seconde, à la même vitesse.
   Future<void> _setQuality(HlsVariant? variant) async {
-    if (variant?.url == _quality?.url || _switching) return;
+    if (!_started || variant?.url == _quality?.url || _switching) return;
     final old = _controller;
     final position = _lastPosition;
     final playing = _wasPlaying;
@@ -394,7 +458,7 @@ class _PlayerViewState extends ConsumerState<_PlayerView> {
     final total = controller.value.duration;
     var target = controller.value.position + delta;
     if (target < Duration.zero) target = Duration.zero;
-    if (target > total) target = total;
+    if (total > Duration.zero && target > total) target = total;
     await _seekTo(target.inMilliseconds.toDouble());
     _showControls();
   }
@@ -409,7 +473,7 @@ class _PlayerViewState extends ConsumerState<_PlayerView> {
               DeviceOrientation.landscapeLeft,
               DeviceOrientation.landscapeRight,
             ]
-          : const <DeviceOrientation>[],
+          : widget.restoreOrientations,
     );
   }
 
@@ -562,7 +626,7 @@ class _PlayerViewState extends ConsumerState<_PlayerView> {
 
   void _retry() {
     // Après une erreur, on reprend à la dernière position connue.
-    widget.onRenew(_lastPosition, true);
+    _renewWith(true);
   }
 
   @override
@@ -1099,7 +1163,7 @@ class _SettingsSheet extends StatelessWidget {
               ),
               for (final variant in variants)
                 option(
-                  Key('quality-${variant.height}'),
+                  Key('quality-${variant.height}-${variant.bandwidth}'),
                   variant.label,
                   quality?.url == variant.url,
                   () => onQuality(variant),

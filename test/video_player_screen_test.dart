@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gnplay/core/network/http_client_provider.dart';
 import 'package:gnplay/core/theme/app_theme.dart';
-import 'package:gnplay/features/creator/domain/hls_variants.dart';
+import 'package:gnplay/features/videos/domain/hls_variants.dart';
 import 'package:gnplay/features/videos/presentation/providers/video_player_factory_provider.dart';
 import 'package:gnplay/features/videos/presentation/screens/full_video_player_screen.dart';
 import 'package:gnplay/shared/widgets/design_system/gn_design_system.dart';
@@ -82,6 +83,18 @@ void main() {
   double controlsOpacity(WidgetTester tester) => tester
       .widget<AnimatedOpacity>(find.byKey(const Key('player-controls')))
       .opacity;
+
+  const masterManifest = '''#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360
+360p/index.m3u8?token=tok-1
+#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720
+720p/index.m3u8?token=tok-1
+''';
+
+  Future<void> openSettings(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('player-settings')));
+    await tester.pumpAndSettle();
+  }
 
   group('lecture', () {
     testWidgets('session créée, flux HLS jeton compris, titre et filigrane', (
@@ -386,6 +399,63 @@ void main() {
       expect(first.disposed, isTrue);
     });
 
+    testWidgets('vitesse, qualité et plein écran survivent au renouvellement', (
+      tester,
+    ) async {
+      final calls = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          calls.add(call);
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      api.overrides['GET /api/v1/stream/v1/master.m3u8'] = (_) async =>
+          http.Response(masterManifest, 200);
+      await open(tester, validFor: const Duration(seconds: 90));
+      await tester.tap(find.byKey(const Key('player-fullscreen')));
+      await tester.pump();
+      await openSettings(tester);
+      await tester.tap(find.byKey(const Key('speed-1.5')));
+      await tester.pumpAndSettle();
+      await openSettings(tester);
+      await tester.tap(find.byKey(const Key('quality-360-800000')));
+      await tester.pumpAndSettle();
+      players.last!.emit(position: const Duration(seconds: 42));
+      await tester.pump();
+      calls.clear();
+
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+
+      expect(api.count('POST /api/v1/videos/v1/playback-session'), 2);
+      expect(players.urls.last.path, '/api/v1/stream/v1/360p/index.m3u8');
+      expect(players.last!.speedValue, 1.5);
+      expect(players.last!.seeks, [const Duration(seconds: 42)]);
+      expect(find.text('x1.5 · 360p'), findsOneWidget);
+      expect(find.byIcon(Icons.fullscreen_exit), findsOneWidget);
+      // Le plein écran n'a pas été quitté pendant le renouvellement.
+      expect(
+        calls.where((c) => c.method == 'SystemChrome.setPreferredOrientations'),
+        isNot(
+          contains(
+            isA<MethodCall>().having(
+              (c) => c.arguments.toString(),
+              'orientations',
+              contains('portraitUp'),
+            ),
+          ),
+        ),
+      );
+    });
+
     testWidgets('renouvellement refusé : erreur puis « Réessayer »', (
       tester,
     ) async {
@@ -445,18 +515,6 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
-
-  const masterManifest = '''#EXTM3U
-#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360
-360p/index.m3u8?token=tok-1
-#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720
-720p/index.m3u8?token=tok-1
-''';
-
-  Future<void> openSettings(WidgetTester tester) async {
-    await tester.tap(find.byKey(const Key('player-settings')));
-    await tester.pumpAndSettle();
-  }
 
   group('analyse du manifeste', () {
     final master = Uri.parse(
@@ -533,8 +591,8 @@ void main() {
       await tester.pump();
 
       await openSettings(tester);
-      expect(find.byKey(const Key('quality-720')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('quality-360')));
+      expect(find.byKey(const Key('quality-720-2800000')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('quality-360-800000')));
       await tester.pumpAndSettle();
 
       expect(players.created, hasLength(2));
@@ -553,12 +611,55 @@ void main() {
       expect(players.urls.last.path, '/api/v1/stream/v1/master.m3u8');
     });
 
-    testWidgets('plein écran : bascule du bouton', (tester) async {
+    testWidgets('plein écran : orientations et barre système restaurées', (
+      tester,
+    ) async {
+      final calls = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          calls.add(call);
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
       await open(tester);
       expect(find.byIcon(Icons.fullscreen), findsOneWidget);
+
       await tester.tap(find.byKey(const Key('player-fullscreen')));
       await tester.pump();
       expect(find.byIcon(Icons.fullscreen_exit), findsOneWidget);
+      String orientations() => calls
+          .lastWhere((c) => c.method == 'SystemChrome.setPreferredOrientations')
+          .arguments
+          .toString();
+      expect(orientations(), contains('landscapeLeft'));
+      expect(orientations(), isNot(contains('portraitUp')));
+
+      await tester.tap(find.byKey(const Key('player-fullscreen')));
+      await tester.pump();
+      expect(find.byIcon(Icons.fullscreen), findsOneWidget);
+      expect(orientations(), contains('portraitUp'));
+      expect(orientations(), contains('landscapeRight'));
+    });
+
+    testWidgets('avancer de 10 s sans durée connue ne renvoie pas à 0', (
+      tester,
+    ) async {
+      players.build = () => FakeVideoController(length: Duration.zero);
+      await open(tester);
+      players.last!.emit(position: const Duration(seconds: 30));
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('player-skip-forward')));
+      await tester.pump();
+
+      expect(players.last!.seeks, [const Duration(seconds: 40)]);
     });
   });
 }
