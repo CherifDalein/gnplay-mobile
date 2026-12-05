@@ -1,0 +1,66 @@
+name: Relecture Claude
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.35.5
+          channel: stable
+          cache: true
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          track_progress: false
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Tu es le relecteur automatique des PR de cette app Flutter (GNPLAY Créateur). Travaille en français.
+            Flutter 3.35.5 est déjà installé. Vérifie, puis publie UNE review.
+
+            1. `flutter pub get`, `flutter analyze` (zéro problème) et `flutter test` (tout doit passer).
+               Après `pub get`, `git status` doit rester propre.
+            2. Fichiers interdits dans le diff (`gh pr diff --name-only`) : `pubspec.lock` modifié sans changement de
+               dépendances dans `pubspec.yaml`, et tout fichier généré par l'outillage (`.dart_tool/`, `build/`,
+               `.flutter-plugins*`, `GeneratedPluginRegistrant.*`, `Generated.xcconfig`, `flutter_export_environment.sh`,
+               dossiers `ephemeral`, `.metadata`, `*.iml`, `.idea/`).
+            3. Justesse : relis le diff ligne par ligne (états, courses entre requêtes, `mounted`, erreurs réseau,
+               contrats d'API selon `docs/audit/01-api.md`). Ne signale que de vrais problèmes, avec fichier:ligne et correctif.
+            4. Cohérence avec le plan `docs/audit/00-synthese-et-plan.md` (lot concerné) et la maquette
+               `docs/audit/03-maquette.md`.
+            5. Design system (lots 0 à 6) : composants `Gn*`, `AppColors`/`AppTextStyles`, `GnLineIcon` (pas d'`Icons.*`),
+               `showGnToast`/`showGnConfirmSheet` (pas de SnackBar/AlertDialog), pas de couleur en dur, pas de spinner
+               plein écran au rafraîchissement, textes en français.
+            6. Tests : tout écran ou comportement nouveau a ses widget tests.
+
+            Verdict, publié avec `gh pr review ${{ github.event.pull_request.number }}` :
+            - aucun problème bloquant : `--approve`, corps « ## Relecture automatique : ✅ bon pour fusion » ;
+            - sinon : `--request-changes`, corps « ## Relecture automatique : ❌ à corriger » et liste numérotée
+              des problèmes bloquants. Les remarques mineures vont dans une section « Remarques non bloquantes ».
+            Le corps résume aussi ce qui a été lancé (analyse, nombre de tests). Ne pousse aucun commit, ne fusionne
+            pas, ne ferme pas la PR.
+          claude_args: |
+            --max-turns 40
+            --allowedTools "Bash(flutter:*),Bash(dart:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr review:*),Read,Grep,Glob"
