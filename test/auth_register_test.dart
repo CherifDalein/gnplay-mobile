@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:gnplay/core/network/http_client_provider.dart';
 import 'package:gnplay/core/theme/app_theme.dart';
+import 'package:gnplay/shared/widgets/design_system/gn_design_system.dart';
 import 'package:gnplay/features/auth/presentation/screens/register_screen.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -95,6 +96,8 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+/// Page 1 (nom) puis page 2 (numéro) puis page 3 (mots de passe), sans
+/// envoyer le code.
 Future<void> _fillAccount(
   WidgetTester tester, {
   String name = 'Mariama Diallo',
@@ -102,11 +105,13 @@ Future<void> _fillAccount(
   String password = 'secret1',
   String? confirm,
 }) async {
+  await tester.enterText(find.byType(TextFormField).first, name);
+  await _tap(tester, find.text('Continuer'));
+  await tester.enterText(find.byType(TextFormField).first, phone);
+  await _tap(tester, find.text('Continuer'));
   final fields = find.byType(TextFormField);
-  await tester.enterText(fields.at(0), name);
-  await tester.enterText(fields.at(1), phone);
-  await tester.enterText(fields.at(2), password);
-  await tester.enterText(fields.at(3), confirm ?? password);
+  await tester.enterText(fields.at(0), password);
+  await tester.enterText(fields.at(1), confirm ?? password);
 }
 
 Future<void> _toCodeStep(WidgetTester tester) async {
@@ -153,26 +158,39 @@ void main() {
 
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-  testWidgets('validation locale : nom trop court, mots de passe différents', (
+  testWidgets('validation locale page par page : rien n’avance si invalide', (
     tester,
   ) async {
     final api = _flowApi();
     await _pumpRegister(tester, api);
 
-    await _fillAccount(
-      tester,
-      name: 'Ali',
-      phone: '12',
-      password: 'abc',
-      confirm: 'abd',
-    );
+    // Page 1 : nom trop court.
+    await tester.enterText(find.byType(TextFormField).first, 'Ali');
     await _tap(tester, find.text('Continuer'));
-
     expect(
       find.textContaining('Le nom doit contenir au moins 6 caractères'),
       findsOneWidget,
     );
+    expect(find.text('Étape 1 sur 4 · votre nom'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).first, 'Ali Diallo');
+    await _tap(tester, find.text('Continuer'));
+
+    // Page 2 : numéro invalide.
+    expect(find.text('Votre numéro'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, '12');
+    await _tap(tester, find.text('Continuer'));
     expect(find.textContaining('Numéro invalide'), findsOneWidget);
+    expect(find.text('Votre numéro'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).first, '621 45 88 07');
+    await _tap(tester, find.text('Continuer'));
+
+    // Page 3 : mots de passe.
+    expect(find.text('Votre mot de passe'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(0), 'abc');
+    await tester.enterText(find.byType(TextFormField).at(1), 'abd');
+    await _tap(tester, find.text('Continuer'));
     expect(
       find.text('Le mot de passe doit contenir au moins 4 caractères.'),
       findsOneWidget,
@@ -184,20 +202,48 @@ void main() {
     expect(api.requests, isEmpty);
   });
 
+  testWidgets('le bouton retour revient d’une page à l’autre sans perte', (
+    tester,
+  ) async {
+    final api = _flowApi();
+    await _pumpRegister(tester, api);
+    await tester.enterText(find.byType(TextFormField).first, 'Mariama Diallo');
+    await _tap(tester, find.text('Continuer'));
+    expect(find.text('Votre numéro'), findsOneWidget);
+
+    await _tap(tester, find.byType(GnBackButton));
+    expect(find.text('Créer votre compte'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextFormField>(find.byType(TextFormField).first)
+          .controller!
+          .text,
+      'Mariama Diallo',
+    );
+  });
+
   testWidgets('le pays est sélectionnable et change l’indicatif envoyé', (
     tester,
   ) async {
     final api = _flowApi();
     await _pumpRegister(tester, api);
 
-    await _tap(tester, find.text('Guinée (GNF)'));
+    await tester.enterText(find.byType(TextFormField).first, 'Mariama Diallo');
+    await _tap(tester, find.text('Continuer'));
+
+    await _tap(tester, find.textContaining('Guinée (+224)'));
     await tester.pumpAndSettle();
+    expect(find.text('Pays de votre numéro'), findsWidgets);
     expect(find.text('Sénégal'), findsOneWidget);
     await tester.tap(find.text('Sénégal'));
     await tester.pumpAndSettle();
-    expect(find.text('Sénégal (XOF)'), findsOneWidget);
+    expect(find.textContaining('Sénégal (+221)'), findsOneWidget);
 
-    await _fillAccount(tester, phone: '77 123 45 67');
+    await tester.enterText(find.byType(TextFormField).first, '77 123 45 67');
+    await _tap(tester, find.text('Continuer'));
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'secret1');
+    await tester.enterText(fields.at(1), 'secret1');
     await _tap(tester, find.text('Continuer'));
     await _settle(tester);
 
@@ -230,10 +276,10 @@ void main() {
       await _toCodeStep(tester);
 
       await _tap(tester, find.text('Modifier'));
-      expect(find.text('Créer votre compte'), findsOneWidget);
+      expect(find.text('Votre numéro'), findsOneWidget);
       expect(
         tester
-            .widget<TextFormField>(find.byType(TextFormField).at(1))
+            .widget<TextFormField>(find.byType(TextFormField).first)
             .controller!
             .text,
         '621 45 88 07',
@@ -241,13 +287,15 @@ void main() {
 
       // Même numéro, code envoyé il y a moins d'une minute : pas de renvoi.
       await _tap(tester, find.text('Continuer'));
+      await _tap(tester, find.text('Continuer'));
       await _settle(tester);
       expect(find.text('Vérification'), findsOneWidget);
       expect(api.to(_otp), hasLength(1));
 
       // Autre numéro : nouvel envoi.
       await _tap(tester, find.text('Modifier'));
-      await tester.enterText(find.byType(TextFormField).at(1), '622 00 00 00');
+      await tester.enterText(find.byType(TextFormField).first, '622 00 00 00');
+      await _tap(tester, find.text('Continuer'));
       await _tap(tester, find.text('Continuer'));
       await _settle(tester);
       expect(api.to(_otp), hasLength(2));
@@ -343,7 +391,7 @@ void main() {
     await _toCodeStep(tester);
 
     expect(find.text(message), findsOneWidget);
-    expect(find.text('Créer votre compte'), findsOneWidget);
+    expect(find.text('Votre mot de passe'), findsOneWidget);
   });
 
   testWidgets('code trop court : erreur locale, aucun appel', (tester) async {

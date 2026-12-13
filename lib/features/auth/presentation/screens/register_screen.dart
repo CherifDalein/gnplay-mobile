@@ -23,7 +23,11 @@ class RegisterScreen extends ConsumerStatefulWidget {
 }
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
-  final _accountFormKey = GlobalKey<FormState>();
+  /// Une clé par page du parcours : chaque étape ne valide que ses champs.
+  final _pageKeys = List.generate(3, (_) => GlobalKey<FormState>());
+
+  /// Page du parcours « compte » : 0 nom, 1 numéro, 2 mot de passe.
+  int _page = 0;
 
   final _fullNameController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -55,7 +59,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _continue() async {
     FocusScope.of(context).unfocus();
-    if (!_accountFormKey.currentState!.validate()) return;
+    if (!_pageKeys[_page].currentState!.validate()) return;
+    if (_page < _pageKeys.length - 1) {
+      setState(() => _page++);
+      return;
+    }
     final phone = _phone!;
     final flow = ref.read(registerControllerProvider);
 
@@ -115,10 +123,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
+  /// Retour au numéro depuis la vérification, sans rien perdre.
+  void _editPhone() {
+    _controller.backToAccount();
+    setState(() => _page = 1);
+  }
+
   void _back() {
     final flow = ref.read(registerControllerProvider);
     if (flow.step == RegisterStep.code) {
       _controller.backToAccount();
+    } else if (_page > 0) {
+      setState(() => _page--);
     } else if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     } else {
@@ -141,7 +157,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               onPressed: flow.busy ? () {} : _back,
             ),
             const SizedBox(width: 12),
-            Expanded(child: _ProgressBars(onCodeStep: onCodeStep)),
+            Expanded(child: _ProgressBars(step: onCodeStep ? 4 : _page + 1)),
             const SizedBox(width: 44),
           ],
         ),
@@ -153,79 +169,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Widget _buildAccountStep(RegisterFlowState flow) {
     final error = flow.error;
+    final isLast = _page == _pageKeys.length - 1;
 
     return Form(
-      key: _accountFormKey,
+      key: _pageKeys[_page],
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const AuthHeading(
-              title: 'Créer votre compte',
-              subtitle: Text('Étape 1 sur 2 · vos informations'),
-            ),
-            const SizedBox(height: 24),
-            AuthTextField(
-              controller: _fullNameController,
-              label: 'Nom complet',
-              placeholder: 'Mariama Diallo',
-              enabled: !flow.busy,
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.name],
-              validator: (value) {
-                final length = value?.trim().length ?? 0;
-                if (length == 0) return 'Le nom complet est requis.';
-                if (length < minFullNameLength) {
-                  return 'Le nom doit contenir au moins $minFullNameLength '
-                      'caractères (prénom et nom).';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 14),
-            CountrySelectField(
-              country: _country,
-              enabled: !flow.busy,
-              onChanged: (value) => setState(() => _country = value),
-            ),
-            const SizedBox(height: 14),
-            PhoneField(
-              controller: _phoneController,
-              country: _country,
-              enabled: !flow.busy,
-              allowCountryChange: false,
-              onCountryChanged: (value) => setState(() => _country = value),
-            ),
-            const SizedBox(height: 14),
-            AuthPasswordField(
-              controller: _passwordController,
-              label: 'Mot de passe',
-              enabled: !flow.busy,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.newPassword],
-              validator: (value) =>
-                  (value == null || value.length < minPasswordLength)
-                  ? 'Le mot de passe doit contenir au moins '
-                        '$minPasswordLength caractères.'
-                  : null,
-            ),
-            const SizedBox(height: 14),
-            AuthPasswordField(
-              controller: _confirmController,
-              label: 'Confirmer le mot de passe',
-              enabled: !flow.busy,
-              textInputAction: TextInputAction.done,
-              autofillHints: const [AutofillHints.newPassword],
-              onFieldSubmitted: (_) {
-                if (!flow.busy) _continue();
-              },
-              validator: (value) => value != _passwordController.text
-                  ? 'Les mots de passe ne correspondent pas.'
-                  : null,
-            ),
-            if (error != null) ...[
-              const SizedBox(height: 14),
+            ..._pageFields(flow),
+            if (error != null && isLast) ...[
+              const SizedBox(height: 16),
               _ErrorBanner(error: error),
             ],
             const SizedBox(height: 24),
@@ -234,7 +188,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               isLoading: flow.busy,
               onPressed: flow.busy ? null : _continue,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             AuthTextLink(
               label: 'Déjà un compte ? Se connecter',
               onPressed: flow.busy ? null : () => context.go('/login'),
@@ -243,6 +197,95 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         ),
       ),
     );
+  }
+
+  List<Widget> _pageFields(RegisterFlowState flow) {
+    switch (_page) {
+      case 0:
+        return [
+          const AuthHeading(
+            title: 'Créer votre compte',
+            subtitle: Text('Étape 1 sur 4 · votre nom'),
+          ),
+          const SizedBox(height: 24),
+          AuthTextField(
+            controller: _fullNameController,
+            label: 'Nom complet',
+            placeholder: 'Mariama Diallo',
+            enabled: !flow.busy,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.name],
+            onFieldSubmitted: (_) => _continue(),
+            validator: (value) {
+              final length = value?.trim().length ?? 0;
+              if (length == 0) return 'Le nom complet est requis.';
+              if (length < minFullNameLength) {
+                return 'Le nom doit contenir au moins $minFullNameLength '
+                    'caractères (prénom et nom).';
+              }
+              return null;
+            },
+          ),
+        ];
+      case 1:
+        return [
+          const AuthHeading(
+            title: 'Votre numéro',
+            subtitle: Text('Étape 2 sur 4 · un code vous sera envoyé'),
+          ),
+          const SizedBox(height: 24),
+          CountrySelectField(
+            country: _country,
+            enabled: !flow.busy,
+            onChanged: (value) => setState(() => _country = value),
+          ),
+          const SizedBox(height: 16),
+          PhoneField(
+            controller: _phoneController,
+            country: _country,
+            enabled: !flow.busy,
+            allowCountryChange: false,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _continue(),
+            onCountryChanged: (value) => setState(() => _country = value),
+          ),
+        ];
+      default:
+        return [
+          const AuthHeading(
+            title: 'Votre mot de passe',
+            subtitle: Text('Étape 3 sur 4 · pour vous connecter ensuite'),
+          ),
+          const SizedBox(height: 24),
+          AuthPasswordField(
+            controller: _passwordController,
+            label: 'Mot de passe',
+            enabled: !flow.busy,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.newPassword],
+            validator: (value) =>
+                (value == null || value.length < minPasswordLength)
+                ? 'Le mot de passe doit contenir au moins '
+                      '$minPasswordLength caractères.'
+                : null,
+          ),
+          const SizedBox(height: 16),
+          AuthPasswordField(
+            controller: _confirmController,
+            label: 'Confirmer le mot de passe',
+            enabled: !flow.busy,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.newPassword],
+            onFieldSubmitted: (_) {
+              if (!flow.busy) _continue();
+            },
+            validator: (value) => value != _passwordController.text
+                ? 'Les mots de passe ne correspondent pas.'
+                : null,
+          ),
+        ];
+    }
   }
 
   Widget _buildCodeStep(RegisterFlowState flow) {
@@ -258,10 +301,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         if (verified) ...[
           Text.rich(
             TextSpan(
-              style: AppTextStyles.label.copyWith(
-                color: AppColors.text3,
-                fontWeight: FontWeight.w400,
-              ),
+              style: AppTextStyles.body.copyWith(color: AppColors.text2),
               children: [
                 const TextSpan(text: 'Numéro vérifié : '),
                 TextSpan(
@@ -294,7 +334,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             onSubmitted: (_) {
               if (!flow.busy) _submit();
             },
-            onEditPhone: _controller.backToAccount,
+            onEditPhone: _editPhone,
             onResend: () => _requestCode(phone),
             onResendBySms: () => _requestCode(phone, channel: otpChannelSms),
           ),
@@ -311,12 +351,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         if (verified)
           AuthTextLink(
             label: 'Modifier le numéro',
-            onPressed: flow.busy ? null : _controller.backToAccount,
+            onPressed: flow.busy ? null : _editPhone,
           ),
         const SizedBox(height: 14),
         Text.rich(
           TextSpan(
-            style: AppTextStyles.caption.copyWith(color: AppColors.text3),
+            style: AppTextStyles.bodySm.copyWith(color: AppColors.text3),
             children: const [
               TextSpan(text: 'Votre compte est créé en tant que '),
               TextSpan(
@@ -356,20 +396,22 @@ class _ErrorBanner extends StatelessWidget {
 }
 
 class _ProgressBars extends StatelessWidget {
-  const _ProgressBars({required this.onCodeStep});
+  const _ProgressBars({required this.step});
 
-  final bool onCodeStep;
+  /// Étape courante, de 1 à 4.
+  final int step;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Étape ${onCodeStep ? 2 : 1} sur 2',
+      label: 'Étape $step sur 4',
       excludeSemantics: true,
       child: Row(
         children: [
-          const Expanded(child: _ProgressBar(isActive: true)),
-          const SizedBox(width: 6),
-          Expanded(child: _ProgressBar(isActive: onCodeStep)),
+          for (var i = 1; i <= 4; i++) ...[
+            if (i > 1) const SizedBox(width: 6),
+            Expanded(child: _ProgressBar(isActive: i <= step)),
+          ],
         ],
       ),
     );

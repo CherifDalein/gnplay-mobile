@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import 'gn_line_icon.dart';
 
-/// Pastille de filtre (pill 12/600).
+/// Pastille de filtre (pill, texte 13.5/600).
 ///
 /// - Normale : fond `surface1`, bordure `border1`, texte `text2`.
 /// - [selected] : fond teinté or, bordure or, texte or.

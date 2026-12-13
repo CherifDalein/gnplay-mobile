@@ -324,7 +324,7 @@ class AppTextStyles {
     letterSpacing: 0,
   );
 
-  /// Texte courant compact : Manrope 400 12.5.
+  /// Texte courant compact : Manrope 400 13.5.
   static TextStyle bodySm = GoogleFonts.manrope(
     fontSize: 13.5,
     height: 20 / 13.5,
@@ -332,7 +332,7 @@ class AppTextStyles {
     letterSpacing: 0,
   );
 
-  /// Libellé de champ : Manrope 500 11.
+  /// Libellé de champ : Manrope 600 13.
   static TextStyle fieldLabel = GoogleFonts.manrope(
     fontSize: 13,
     height: 1.4,
@@ -340,7 +340,7 @@ class AppTextStyles {
     letterSpacing: 0,
   );
 
-  /// Étiquette de section en capitales : Manrope 600 10.5, interlettrage .08em.
+  /// Étiquette de section en capitales : Manrope 600 12, interlettrage .05em.
   static TextStyle sectionLabel = GoogleFonts.manrope(
     fontSize: 12,
     height: 1.3,

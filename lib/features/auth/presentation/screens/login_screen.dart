@@ -71,13 +71,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       centered: true,
       topPadding: compact ? 16 : 38,
       children: [
-        Center(child: GnplayLogo(height: compact ? 96 : 150)),
-        SizedBox(height: compact ? 18 : 34),
+        Center(child: GnplayLogo(height: compact ? 64 : 96)),
+        SizedBox(height: compact ? 20 : 32),
         const AuthHeading(
           title: 'Content de vous revoir',
           subtitle: Text('Connectez-vous à votre espace créateur.'),
         ),
-        const SizedBox(height: 26),
+        const SizedBox(height: 24),
         Form(
           key: _formKey,
           child: AutofillGroup(
@@ -90,7 +90,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   enabled: !isLoading,
                   onCountryChanged: (value) => setState(() => _country = value),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 AuthPasswordField(
                   controller: _passwordController,
                   enabled: !isLoading,
@@ -148,7 +148,7 @@ class _DividerWithText extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
             label,
-            style: AppTextStyles.caption.copyWith(color: AppColors.text3),
+            style: AppTextStyles.label.copyWith(color: AppColors.text3),
           ),
         ),
         const Expanded(child: Divider()),

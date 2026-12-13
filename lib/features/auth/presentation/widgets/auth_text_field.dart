@@ -25,7 +25,7 @@ InputDecoration authInputDecoration({
     hintStyle: AppTextStyles.body.copyWith(color: AppColors.text3),
     errorStyle: AppTextStyles.caption.copyWith(color: AppColors.danger),
     errorMaxLines: 2,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     border: border(AppColors.border1),
     enabledBorder: border(AppColors.border1),
     disabledBorder: border(AppColors.border2),
@@ -35,7 +35,8 @@ InputDecoration authInputDecoration({
   );
 }
 
-/// Libellé au-dessus du champ (maquette : 11 px, `text2`).
+/// Libellé au-dessus du champ (13 px, `text2`).  Toujours visible : le
+/// placeholder ne le remplace jamais.
 class AuthFieldLabel extends StatelessWidget {
   const AuthFieldLabel({super.key, required this.label, required this.child});
 
@@ -49,12 +50,12 @@ class AuthFieldLabel extends StatelessWidget {
       children: [
         Text(
           label,
-          style: AppTextStyles.caption.copyWith(
+          style: AppTextStyles.fieldLabel.copyWith(
             color: AppColors.text2,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 7),
+        const SizedBox(height: AppSpacing.x2),
         child,
       ],
     );
@@ -185,9 +186,9 @@ class _AuthPasswordFieldState extends State<AuthPasswordField> {
               widthFactor: 1,
               child: Text(
                 action,
-                style: AppTextStyles.caption.copyWith(
+                style: AppTextStyles.label.copyWith(
                   color: AppColors.accent500,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
