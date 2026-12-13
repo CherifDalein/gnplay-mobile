@@ -840,7 +840,10 @@ void gnTextFieldTests() {
         final fieldY = tester.getTopLeft(find.byType(TextFormField)).dy;
         expect(labelY, lessThan(fieldY));
         // Annoncé aux lecteurs d'écran, avec la mention « obligatoire ».
-        expect(find.bySemanticsLabel(RegExp('Titre, obligatoire')), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(RegExp('Titre, obligatoire')),
+          findsOneWidget,
+        );
       },
     );
   });

@@ -83,8 +83,8 @@ class PayoutSummarySheet extends StatelessWidget {
                         children: [
                           Text(
                             lines[i].label,
-                            style: AppTextStyles.caption.copyWith(
-                              color: AppColors.text3,
+                            style: AppTextStyles.bodySm.copyWith(
+                              color: AppColors.text2,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -111,7 +111,7 @@ class PayoutSummarySheet extends StatelessWidget {
                   child: GnButton(
                     label: 'Annuler',
                     onPressed: onCancel,
-                    variant: GnButtonVariant.ghost,
+                    variant: GnButtonVariant.secondary,
                     height: 48,
                   ),
                 ),

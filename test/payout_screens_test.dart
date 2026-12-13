@@ -200,7 +200,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(amountShown(tester), '0');
-      expect(find.text('Solde retirable'), findsOneWidget);
+      expect(find.text('Solde disponible'), findsOneWidget);
       expect(find.text('4 000 GNF'), findsOneWidget);
       await tapKeys(tester, ['2', '5', '000']);
       expect(amountShown(tester), '25 000');
@@ -420,7 +420,7 @@ void main() {
       expect(find.text('Impossible de charger votre solde'), findsOneWidget);
       await tester.tap(find.text('Réessayer'));
       await tester.pumpAndSettle();
-      expect(find.text('Solde retirable'), findsOneWidget);
+      expect(find.text('Solde disponible'), findsOneWidget);
     });
   });
 

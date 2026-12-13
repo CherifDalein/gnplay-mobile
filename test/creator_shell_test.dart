@@ -40,13 +40,16 @@ void main() {
   });
 
   testWidgets('earnings shows ledger entries from the API', (tester) async {
+    tester.view.physicalSize = const Size(800, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(_wrap(const EarningsScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Portefeuille'), findsOneWidget);
+    expect(find.text('Gains'), findsWidgets);
     expect(find.text('Historique'), findsOneWidget);
     expect(find.text('Recharge de crédit via DexPay'), findsOneWidget);
-    expect(find.text('Recharger'), findsOneWidget);
+    expect(find.text('Recharger mon portefeuille'), findsOneWidget);
   });
 
   testWidgets('dashboard surfaces API failures instead of fake data', (
