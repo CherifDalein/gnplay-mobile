@@ -83,8 +83,8 @@ class _TopupSheetState extends ConsumerState<_TopupSheet>
                   'Terminez le paiement dans votre navigateur, puis revenez ici. Le solde se met à jour automatiquement.',
             ),
             TopupPhase.completed => _Status(
-              icon: const Icon(
-                Icons.check_circle_rounded,
+              icon: const GnLineIcon(
+                GnLineIconData.checkCircle,
                 color: AppColors.success,
                 size: 40,
               ),
@@ -94,8 +94,8 @@ class _TopupSheetState extends ConsumerState<_TopupSheet>
               onAction: () => Navigator.of(context).pop(),
             ),
             TopupPhase.failed => _Status(
-              icon: const Icon(
-                Icons.error_outline_rounded,
+              icon: const GnLineIcon(
+                GnLineIconData.error,
                 color: AppColors.danger,
                 size: 40,
               ),
