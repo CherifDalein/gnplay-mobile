@@ -38,6 +38,8 @@ class AppCountry {
     final q = query.trim();
     if (q.isEmpty) return true;
     final digits = q.replaceFirst(RegExp(r'^(\+|00)'), '');
+    // « + » ou « 00 » seul : l'utilisateur commence un indicatif, tout passe.
+    if (digits.isEmpty) return true;
     if (RegExp(r'^\d+$').hasMatch(digits)) return dialCode.startsWith(digits);
     return _fold(name).contains(_fold(q));
   }

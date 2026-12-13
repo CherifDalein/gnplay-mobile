@@ -80,6 +80,8 @@ void main() {
     expect(_cote.matches('233'), isFalse);
     expect(_cote.matches('mali'), isFalse);
     expect(_cote.matches('  '), isTrue);
+    expect(_cote.matches('+'), isTrue);
+    expect(_cote.matches('00'), isTrue);
   });
 
   testWidgets('liste courte : nom, indicatif, pas de recherche', (

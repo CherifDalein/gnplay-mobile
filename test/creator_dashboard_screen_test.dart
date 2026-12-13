@@ -48,21 +48,21 @@ void main() {
       await open(tester);
 
       expect(find.text('Mariama Diallo'), findsOneWidget);
-      expect(find.text('CRÉATEUR'), findsOneWidget);
-      expect(find.text('SOLDE RETIRABLE'), findsOneWidget);
+      expect(find.text('Bonjour'), findsOneWidget);
+      expect(find.text('CRÉATEUR'), findsNothing);
+      expect(find.text('Solde disponible'), findsOneWidget);
       expect(find.text('4 000'), findsOneWidget);
       expect(find.text('GNF'), findsOneWidget);
-      expect(
-        find.textContaining('Solde du portefeuille : 6 000 GNF'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('+1 000 GNF ce mois-ci'), findsOneWidget);
-      // Grille de statistiques : `total_videos` compte toutes les vidéos.
+      // Le solde du portefeuille (recharges) n'est plus sur l'accueil.
+      expect(find.textContaining('portefeuille'), findsNothing);
+      expect(find.textContaining('+1 000 GNF'), findsOneWidget);
+      expect(find.textContaining('Ce mois-ci'), findsOneWidget);
+      // Trois chiffres clés : `total_videos` compte toutes les vidéos.
       expect(find.text('Vidéos'), findsOneWidget);
       expect(find.text('Vidéos publiées'), findsNothing);
-      expect(find.text('Vues totales'), findsOneWidget);
+      expect(find.text('Vues'), findsOneWidget);
       expect(find.text('Abonnés'), findsOneWidget);
-      expect(find.text('Revenu du mois'), findsOneWidget);
+      expect(find.text('Revenu du mois'), findsNothing);
       expect(find.text('100'), findsOneWidget);
       // Top des vidéos : revenu et miniature viennent de /videos/mine.
       expect(find.text('Marché Madina'), findsOneWidget);
@@ -70,14 +70,28 @@ void main() {
       expect(find.text('XOF'), findsNothing);
     });
 
+    testWidgets('solde à zéro : pas de bouton de retrait', (tester) async {
+      final api = DashboardApi()
+        ..balance = {'withdrawable_balance': 0, 'wallet_balance': 6000};
+      await open(tester, api: api);
+
+      expect(find.text('Solde disponible'), findsOneWidget);
+      expect(find.text('Retirer mes gains'), findsNothing);
+      // Publier reste toujours accessible.
+      expect(find.text('Publier une vidéo'), findsOneWidget);
+    });
+
+    testWidgets('« Publier une vidéo » ouvre l’onglet Publier', (tester) async {
+      await open(tester);
+      await tester.tap(find.text('Publier une vidéo'));
+      await tester.pumpAndSettle();
+      expect(find.text('page /publish'), findsOneWidget);
+    });
+
     testWidgets('affiche la devise XOF pour un numéro +221', (tester) async {
       await open(tester, phone: '+221771234567');
 
       expect(find.text('XOF'), findsOneWidget);
-      expect(
-        find.textContaining('Solde du portefeuille : 6 000 XOF'),
-        findsOneWidget,
-      );
       expect(find.textContaining('90 vues · 4 000 XOF'), findsOneWidget);
       expect(find.textContaining('GNF'), findsNothing);
     });
@@ -178,7 +192,7 @@ void main() {
       expect(router.value!.canPop(), isTrue);
       router.value!.pop();
       await tester.pumpAndSettle();
-      expect(find.text('SOLDE RETIRABLE'), findsOneWidget);
+      expect(find.text('Solde disponible'), findsOneWidget);
     });
 
     testWidgets('« Retirer mes gains » pousse /payout', (tester) async {
@@ -252,12 +266,12 @@ void main() {
       await tester.pump();
 
       expect(find.byType(GnLoadingView), findsOneWidget);
-      expect(find.text('SOLDE RETIRABLE'), findsNothing);
+      expect(find.text('Solde disponible'), findsNothing);
 
       api.analyticsGate!.complete();
       await tester.pumpAndSettle();
       expect(find.byType(GnLoadingView), findsNothing);
-      expect(find.text('SOLDE RETIRABLE'), findsOneWidget);
+      expect(find.text('Solde disponible'), findsOneWidget);
     });
 
     testWidgets('erreur puis « Réessayer »', (tester) async {
@@ -266,13 +280,13 @@ void main() {
 
       expect(find.byType(GnErrorView), findsOneWidget);
       expect(find.text('Service indisponible'), findsOneWidget);
-      expect(find.text('SOLDE RETIRABLE'), findsNothing);
+      expect(find.text('Solde disponible'), findsNothing);
 
       await tester.tap(find.text('Réessayer'));
       await tester.pumpAndSettle();
 
       expect(find.byType(GnErrorView), findsNothing);
-      expect(find.text('SOLDE RETIRABLE'), findsOneWidget);
+      expect(find.text('Solde disponible'), findsOneWidget);
       expect(find.text('Mariama Diallo'), findsOneWidget);
     });
 
@@ -452,8 +466,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Vues totales'), findsOneWidget);
-      expect(find.text('Revenu du mois'), findsOneWidget);
+      expect(find.text('Vues'), findsOneWidget);
+      expect(find.text('Solde disponible'), findsOneWidget);
     });
   });
 }
