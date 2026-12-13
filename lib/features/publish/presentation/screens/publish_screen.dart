@@ -13,6 +13,7 @@ import '../../../creator/domain/video_upload_progress.dart';
 import '../../../creator/presentation/providers/creator_content_provider.dart';
 import '../../../creator/presentation/widgets/creator_content_widgets.dart';
 import '../upload_formatters.dart';
+import '../widgets/local_video_preview_screen.dart';
 
 /// Sélection du fichier vidéo. Remplaçable dans les tests (pas de plateforme
 /// native) ; renvoie `null` si l'utilisateur annule.
@@ -531,17 +532,36 @@ class _FileRow extends StatelessWidget {
   const _FileRow({required this.file, this.error, this.onChange});
 
   final PlatformFile file;
+
+  void _preview(BuildContext context) {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) =>
+            LocalVideoPreviewScreen(path: file.path!, title: file.name),
+      ),
+    );
+  }
+
   final String? error;
   final VoidCallback? onChange;
 
   @override
   Widget build(BuildContext context) {
+    final canPreview = error == null && (file.path ?? '').isNotEmpty;
     return GnCard(
       radius: AppRadii.r14,
       padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          const GnVideoThumbnail(width: 56, height: 40, label: ''),
+          Semantics(
+            button: canPreview,
+            label: canPreview ? 'Aperçu de la vidéo' : null,
+            child: GestureDetector(
+              onTap: canPreview ? () => _preview(context) : null,
+              child: const GnVideoThumbnail(width: 56, height: 40, label: ''),
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -564,6 +584,14 @@ class _FileRow extends StatelessWidget {
                     fontSize: 12.5,
                   ),
                 ),
+                if (canPreview)
+                  _TextLink(
+                    label: 'Voir l’aperçu',
+                    color: AppColors.accent500,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
+                    onTap: () => _preview(context),
+                  ),
               ],
             ),
           ),

@@ -11,14 +11,22 @@ import 'package:gnplay/features/auth/presentation/providers/auth_controller.dart
 import 'package:gnplay/features/creator/domain/video_upload_progress.dart';
 import 'package:gnplay/features/creator/presentation/providers/creator_content_provider.dart';
 import 'package:gnplay/features/profile/presentation/providers/current_user_provider.dart';
+import 'package:gnplay/features/publish/presentation/local_video_player_provider.dart';
 import 'package:gnplay/features/publish/presentation/screens/publish_screen.dart';
 import 'package:gnplay/features/publish/presentation/upload_formatters.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:video_player/video_player.dart';
 
 import 'support/api_test_support.dart';
-import 'videos_support.dart' show testUser, usePhoneScreen, settleToast;
+import 'videos_support.dart'
+    show
+        FakePlayers,
+        FakeVideoController,
+        testUser,
+        usePhoneScreen,
+        settleToast;
 
 /// Backend d'envoi simulé : `upload/init` découpe le fichier en parties de
 /// [chunkSize] octets, R2 répond à chaque PUT avec un ETag.
@@ -179,7 +187,7 @@ PlatformFile videoFile({String name = 'nuits_de-conakry.mp4', int size = 10}) =>
       bytes: Uint8List.fromList(List.generate(size, (i) => i % 256)),
     );
 
-Widget publishApp(UploadApi api, {PlatformFile? file}) {
+Widget publishApp(UploadApi api, {PlatformFile? file, FakePlayers? players}) {
   final router = GoRouter(
     initialLocation: '/publish',
     routes: [
@@ -205,6 +213,10 @@ Widget publishApp(UploadApi api, {PlatformFile? file}) {
       videoFilePickerProvider.overrideWithValue(
         () async => file ?? videoFile(),
       ),
+      if (players != null)
+        localVideoControllerFactoryProvider.overrideWithValue(
+          (path) => players.factory(Uri.file(path)),
+        ),
     ],
     child: MaterialApp.router(theme: AppTheme.dark, routerConfig: router),
   );
@@ -232,6 +244,81 @@ Future<void> pumpFor(WidgetTester tester, Duration duration) async {
 
 void main() {
   setUp(seedSession);
+
+  testWidgets('aperçu local : lecture du fichier choisi avant l’envoi', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    final api = UploadApi();
+    final players = FakePlayers();
+    final file = PlatformFile(
+      name: 'nuits.mp4',
+      size: 10,
+      path: '/tmp/nuits.mp4',
+    );
+    await tester.pumpWidget(publishApp(api, file: file, players: players));
+    await tester.pump();
+    expect(find.text('Voir l’aperçu'), findsNothing);
+
+    await tester.tap(find.text('Choisir une vidéo'));
+    await tester.pump();
+    await tester.tap(find.text('Voir l’aperçu'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    expect(players.urls.single.path, '/tmp/nuits.mp4');
+    expect(players.last!.initialized, isTrue);
+    expect(players.last!.value.isPlaying, isTrue);
+    expect(api.calls.any((c) => c.contains('upload')), isFalse);
+
+    // Toucher la vidéo la met en pause.
+    await tester.tap(find.byType(VideoPlayer));
+    await tester.pump();
+    expect(players.last!.value.isPlaying, isFalse);
+
+    await tester.tap(find.bySemanticsLabel('Fermer l’aperçu'));
+    await tester.pumpAndSettle();
+    expect(players.last!.disposed, isTrue);
+    expect(find.text('Voir l’aperçu'), findsOneWidget);
+  });
+
+  testWidgets('aperçu local : absent sans chemin de fichier ou si invalide', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    await tester.pumpWidget(publishApp(UploadApi()));
+    await tester.pump();
+    await tester.tap(find.text('Choisir une vidéo'));
+    await tester.pump();
+    expect(find.text('nuits_de-conakry.mp4'), findsOneWidget);
+    expect(find.text('Voir l’aperçu'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('aperçu local : message si le fichier ne peut pas être lu', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    final players = FakePlayers()
+      ..build = () => FakeVideoController(failInitialize: true);
+    final file = PlatformFile(name: 'x.mp4', size: 10, path: '/tmp/x.mp4');
+    await tester.pumpWidget(
+      publishApp(UploadApi(), file: file, players: players),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Choisir une vidéo'));
+    await tester.pump();
+    await tester.tap(find.text('Voir l’aperçu'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(
+      find.text('Impossible de lire cette vidéo sur cet appareil.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 1));
+  });
 
   testWidgets('parcours complet : sélection, informations, envoi, traitement', (
     tester,
