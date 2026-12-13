@@ -94,22 +94,28 @@ class GnTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        isRequired
-            ? Text.rich(
-                TextSpan(
-                  text: label,
-                  style: labelStyle,
-                  children: const [
-                    TextSpan(
-                      text: ' *',
-                      style: TextStyle(color: AppColors.danger),
-                    ),
-                  ],
-                ),
-              )
-            : Text(label!, style: labelStyle),
+        ExcludeSemantics(
+          child: isRequired
+              ? Text.rich(
+                  TextSpan(
+                    text: label,
+                    style: labelStyle,
+                    children: const [
+                      TextSpan(
+                        text: ' *',
+                        style: TextStyle(color: AppColors.danger),
+                      ),
+                    ],
+                  ),
+                )
+              : Text(label!, style: labelStyle),
+        ),
         const SizedBox(height: AppSpacing.x2),
-        field,
+        // Le libellé étant hors du champ, on l'annonce aux lecteurs d'écran.
+        Semantics(
+          label: isRequired ? '$label, obligatoire' : label,
+          child: field,
+        ),
       ],
     );
   }

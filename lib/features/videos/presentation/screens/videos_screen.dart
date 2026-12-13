@@ -16,7 +16,7 @@ import '../video_filter.dart';
 import '../video_polling.dart';
 import '../widgets/video_card.dart';
 
-/// Onglet « Mon contenu » : toutes les vidéos du créateur.
+/// Onglet « Mes vidéos » : toutes les vidéos du créateur.
 ///
 /// Le contenu déjà chargé reste à l'écran pendant un rafraîchissement (tirer
 /// pour actualiser, sondage, retour sur l'onglet, bascule de publication) : un
@@ -254,7 +254,7 @@ class _VideosScreenState extends ConsumerState<VideosScreen>
             shown.length > 1
                 ? '${shown.length} vidéos'
                 : '${shown.length} vidéo',
-            style: AppTextStyles.caption.copyWith(color: AppColors.text3),
+            style: AppTextStyles.bodySm.copyWith(color: AppColors.text2),
           ),
         ),
       ),
@@ -362,76 +362,16 @@ class _Header extends StatelessWidget {
             child: Semantics(
               header: true,
               child: Text(
-                'Mon contenu',
+                'Mes vidéos',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.title.copyWith(
+                style: AppTextStyles.screenTitle.copyWith(
                   color: AppColors.text1,
-                  fontSize: 22,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          const _NewVideoButton(),
         ],
-      ),
-    );
-  }
-}
-
-/// Pastille « Nouvelle vidéo » : 34 px visibles, zone tactile de 44 px.
-class _NewVideoButton extends StatelessWidget {
-  const _NewVideoButton();
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Nouvelle vidéo',
-      excludeSemantics: true,
-      onTap: () => context.go('/publish'),
-      child: InkResponse(
-        onTap: () => context.go('/publish'),
-        radius: 28,
-        child: SizedBox(
-          height: 44,
-          child: Center(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: AppColors.accentTint12,
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-                border: Border.all(color: AppColors.accentBorder35),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 8,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const GnLineIcon(
-                      GnLineIconData.plus,
-                      size: 14,
-                      color: AppColors.accent500,
-                      strokeWidth: 2.2,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Nouvelle vidéo',
-                      style: AppTextStyles.bodyText(
-                        size: 11.5,
-                        weight: FontWeight.w700,
-                        color: AppColors.accent500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

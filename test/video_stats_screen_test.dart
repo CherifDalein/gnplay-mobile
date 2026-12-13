@@ -153,7 +153,7 @@ void main() {
       expect(find.text('77'), findsOneWidget);
       expect(find.text('9 000 GNF'), findsOneWidget);
       // Toujours sur la même page : aucun retour par la liste.
-      expect(find.text('Mon contenu'), findsNothing);
+      expect(find.text('Mes vidéos'), findsNothing);
     });
 
     testWidgets('choisir la vidéo déjà affichée ne recharge rien', (
@@ -250,7 +250,7 @@ void main() {
       expect(find.text('Cette vidéo n’existe plus'), findsOneWidget);
       await tester.tap(find.text('Voir mes vidéos'));
       await tester.pumpAndSettle();
-      expect(find.text('Mon contenu'), findsOneWidget);
+      expect(find.text('Mes vidéos'), findsOneWidget);
     });
 
     testWidgets('aucune vidéo : invite à publier', (tester) async {
