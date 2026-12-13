@@ -26,6 +26,9 @@ import '../widgets/video_card.dart';
 /// Tant qu'une vidéo est en traitement ET que l'onglet est visible, la liste
 /// se recharge toute seule ; le sondage s'arrête dès que l'une de ces deux
 /// conditions tombe.
+/// Nombre de vidéos à partir duquel la recherche et les filtres apparaissent.
+const int videoToolsThreshold = 4;
+
 class VideosScreen extends ConsumerStatefulWidget {
   const VideosScreen({
     super.key,
@@ -227,6 +230,10 @@ class _VideosScreenState extends ConsumerState<VideosScreen>
     final counts = VideoFilterCounts(videos);
     final filters = counts.visible(_filter);
     final shown = filterVideos(videos, filter: _filter, query: _query);
+    final showTools =
+        videos.length >= videoToolsThreshold ||
+        _query.isNotEmpty ||
+        _filter != VideoFilter.all;
     final currency = ref.watch(userCurrencyProvider);
     final busyIds = ref.watch(videoMutationControllerProvider).busyVideoIds;
 
@@ -234,17 +241,20 @@ class _VideosScreenState extends ConsumerState<VideosScreen>
       const SliverToBoxAdapter(child: _Header()),
       if (state.hasError && !state.isLoading)
         SliverToBoxAdapter(child: _refreshBanner(state.error!)),
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-        sliver: SliverToBoxAdapter(
-          child: GnSearchField(
-            controller: _searchController,
-            hintText: 'Rechercher une vidéo',
-            onChanged: _setQuery,
+      // Recherche et filtres n'apparaissent que si le volume les justifie
+      // (ou si une recherche est déjà en cours).
+      if (showTools)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+          sliver: SliverToBoxAdapter(
+            child: GnSearchField(
+              controller: _searchController,
+              hintText: 'Rechercher une vidéo',
+              onChanged: _setQuery,
+            ),
           ),
         ),
-      ),
-      if (filters.isNotEmpty)
+      if (showTools && filters.isNotEmpty)
         SliverToBoxAdapter(
           child: _FilterChips(
             filters: filters,
@@ -271,7 +281,10 @@ class _VideosScreenState extends ConsumerState<VideosScreen>
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
           sliver: SliverList.separated(
             itemCount: shown.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 11),
+            separatorBuilder: (_, _) => const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.x4),
+              child: Divider(height: 1, thickness: 1, color: AppColors.border1),
+            ),
             itemBuilder: (context, index) {
               final video = shown[index];
               return VideoCard(
