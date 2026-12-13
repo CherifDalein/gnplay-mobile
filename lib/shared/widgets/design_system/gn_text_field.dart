@@ -47,7 +47,7 @@ class GnTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
+    final field = TextFormField(
       controller: controller,
       keyboardType: keyboardType,
       obscureText: obscureText,
@@ -61,36 +61,19 @@ class GnTextField extends StatelessWidget {
       cursorColor: AppColors.accent500,
       style: AppTextStyles.body.copyWith(color: AppColors.text1),
       decoration: InputDecoration(
-        labelText: isRequired ? null : label,
-        label: isRequired && label != null
-            ? Text.rich(
-                TextSpan(
-                  text: label,
-                  children: const [
-                    TextSpan(
-                      text: ' *',
-                      style: TextStyle(color: AppColors.danger),
-                    ),
-                  ],
-                ),
-              )
-            : null,
         suffixText: suffixText,
-        suffixStyle: AppTextStyles.body.copyWith(color: AppColors.text3),
+        suffixStyle: AppTextStyles.body.copyWith(color: AppColors.text2),
         hintText: placeholder,
         errorText: errorText,
         suffixIcon: suffixIcon,
         filled: true,
         fillColor: AppColors.surface1,
-        floatingLabelBehavior: label == null
-            ? FloatingLabelBehavior.never
-            : FloatingLabelBehavior.always,
-        labelStyle: AppTextStyles.micro.copyWith(color: AppColors.text3),
         hintStyle: AppTextStyles.body.copyWith(color: AppColors.text3),
-        errorStyle: AppTextStyles.caption.copyWith(color: AppColors.danger),
+        errorStyle: AppTextStyles.bodySm.copyWith(color: AppColors.danger),
+        errorMaxLines: 2,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 11,
+          horizontal: AppSpacing.x4,
+          vertical: AppSpacing.x4,
         ),
         border: _border(AppColors.border1),
         enabledBorder: _border(AppColors.border1),
@@ -99,6 +82,35 @@ class GnTextField extends StatelessWidget {
         errorBorder: _border(AppColors.danger),
         focusedErrorBorder: _border(AppColors.danger),
       ),
+    );
+    if (label == null) return field;
+
+    // Libellé toujours visible au-dessus du champ : le placeholder ne le
+    // remplace jamais.
+    final labelStyle = AppTextStyles.fieldLabel.copyWith(
+      color: AppColors.text2,
+      fontWeight: FontWeight.w600,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        isRequired
+            ? Text.rich(
+                TextSpan(
+                  text: label,
+                  style: labelStyle,
+                  children: const [
+                    TextSpan(
+                      text: ' *',
+                      style: TextStyle(color: AppColors.danger),
+                    ),
+                  ],
+                ),
+              )
+            : Text(label!, style: labelStyle),
+        const SizedBox(height: AppSpacing.x2),
+        field,
+      ],
     );
   }
 

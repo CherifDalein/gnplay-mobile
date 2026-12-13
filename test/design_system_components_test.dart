@@ -19,6 +19,8 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
+  gnTextFieldTests();
+
   group('GnBackButton / GnScreenHeader', () {
     testWidgets('affiche titre, sous-titre et actions', (tester) async {
       await pumpApp(
@@ -810,5 +812,34 @@ void main() {
       expect(find.byType(GnLoadingView), findsOneWidget);
       expect(find.byType(GnErrorView), findsOneWidget);
     });
+  });
+}
+
+void gnTextFieldTests() {
+  group('GnTextField', () {
+    testWidgets(
+      'libellé visible au-dessus, placeholder à part, étoile requise',
+      (tester) async {
+        final controller = TextEditingController();
+        addTearDown(controller.dispose);
+        await pumpApp(
+          tester,
+          GnTextField(
+            controller: controller,
+            label: 'Titre',
+            isRequired: true,
+            placeholder: 'Ex. : Marché de Madina',
+            errorText: 'Le titre est obligatoire.',
+          ),
+        );
+        expect(find.textContaining('Titre'), findsOneWidget);
+        expect(find.text('Ex. : Marché de Madina'), findsOneWidget);
+        expect(find.text('Le titre est obligatoire.'), findsOneWidget);
+        // Le libellé est au-dessus du champ, pas dedans.
+        final labelY = tester.getTopLeft(find.textContaining('Titre')).dy;
+        final fieldY = tester.getTopLeft(find.byType(TextFormField)).dy;
+        expect(labelY, lessThan(fieldY));
+      },
+    );
   });
 }

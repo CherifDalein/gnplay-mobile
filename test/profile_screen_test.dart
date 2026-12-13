@@ -124,7 +124,13 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Finder field(String label) => find.widgetWithText(TextFormField, label);
+    // Le libellé est au-dessus du champ : on prend le champ de la même colonne.
+    Finder field(String label) => find.descendant(
+      of: find
+          .ancestor(of: find.text(label), matching: find.byType(Column))
+          .first,
+      matching: find.byType(TextFormField),
+    );
 
     setUp(() {
       GoogleFonts.config.allowRuntimeFetching = false;
