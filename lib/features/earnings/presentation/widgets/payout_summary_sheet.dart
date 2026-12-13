@@ -12,7 +12,7 @@ class PayoutSummaryLine {
 }
 
 /// Feuille de récapitulatif affichée avant de débiter le portefeuille :
-/// montant, opérateur, numéro et frais, puis « Annuler » / « Confirmer ».
+/// montant, opérateur, numéro (sans frais : le montant reçu est le montant demandé), puis « Annuler » / « Confirmer ».
 class PayoutSummarySheet extends StatelessWidget {
   const PayoutSummarySheet({
     super.key,

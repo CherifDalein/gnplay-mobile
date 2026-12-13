@@ -302,7 +302,6 @@ class _PayoutRequestScreenState extends ConsumerState<PayoutRequestScreen> {
     if (amount <= 0 || _submitting || _reviewing) return;
     _reviewing = true;
 
-    final fee = provider.estimatedFee(amount);
     final bool confirmed;
     try {
       confirmed = await showPayoutSummarySheet(
@@ -313,12 +312,6 @@ class _PayoutRequestScreenState extends ConsumerState<PayoutRequestScreen> {
           if (provider.delayLabel != null)
             PayoutSummaryLine('Délai', provider.delayLabel!),
           PayoutSummaryLine('Numéro', phone),
-          PayoutSummaryLine(
-            'Frais',
-            fee == null
-                ? 'Selon l’opérateur'
-                : '≈ ${formatMoney(fee, currency: currency)}',
-          ),
         ],
       );
     } finally {
