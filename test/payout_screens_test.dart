@@ -286,7 +286,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('≈ 1 000 GNF'), findsOneWidget);
+      expect(find.textContaining('≈'), findsNothing);
 
       await tester.tap(find.text('Annuler'));
       await tester.pumpAndSettle();
@@ -347,7 +347,7 @@ void main() {
       expect(find.text('page /payout/p1'), findsOneWidget);
     });
 
-    testWidgets('frais inconnus : « Selon l’opérateur »', (tester) async {
+    testWidgets('récapitulatif : aucune ligne de frais', (tester) async {
       usePhoneScreen(tester, height: 1400);
       final api = PayoutApi(withdrawable: 100000)
         ..providers = [
@@ -364,7 +364,9 @@ void main() {
       await tester.ensureVisible(find.text('Confirmer le retrait'));
       await tester.tap(find.text('Confirmer le retrait'));
       await tester.pumpAndSettle();
-      expect(find.text('Selon l’opérateur'), findsOneWidget);
+      expect(find.byType(PayoutSummarySheet), findsOneWidget);
+      expect(find.text('Frais'), findsNothing);
+      expect(find.text('Selon l’opérateur'), findsNothing);
     });
 
     testWidgets('limite de demandes (429) : bandeau, pas de redirection', (
