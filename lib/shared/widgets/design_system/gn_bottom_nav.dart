@@ -45,7 +45,9 @@ class GnBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inset = MediaQuery.paddingOf(context).bottom;
+    // `viewPadding` reste renseigné même si un parent a retiré `padding`.
+    final media = MediaQuery.of(context);
+    final inset = math.max(media.padding.bottom, media.viewPadding.bottom);
     final totalHeight = math.max(height, _contentHeight + inset);
 
     return ClipRect(
@@ -123,25 +125,37 @@ class _BottomNavIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (item.isFab) {
-      return Transform.translate(
-        offset: const Offset(0, -16),
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppColors.accent500,
-          ),
-          child: Center(
-            child: SizedBox.square(
-              dimension: 22,
-              child: FittedBox(
-                child: IconTheme(
-                  data: const IconThemeData(
-                    color: AppColors.textInverse,
-                    size: 22,
+      // Le bouton déborde visuellement vers le haut mais n'occupe que la
+      // hauteur d'une icône dans la mise en page : le libellé reste ainsi
+      // aligné avec les autres onglets, au-dessus de la barre de geste.
+      return SizedBox.square(
+        dimension: 22,
+        child: OverflowBox(
+          minWidth: 48,
+          maxWidth: 48,
+          minHeight: 48,
+          maxHeight: 48,
+          child: Transform.translate(
+            offset: const Offset(0, -3),
+            child: Container(
+              width: 48,
+              height: 48,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.accent500,
+              ),
+              child: Center(
+                child: SizedBox.square(
+                  dimension: 22,
+                  child: FittedBox(
+                    child: IconTheme(
+                      data: const IconThemeData(
+                        color: AppColors.textInverse,
+                        size: 22,
+                      ),
+                      child: item.icon,
+                    ),
                   ),
-                  child: item.icon,
                 ),
               ),
             ),
