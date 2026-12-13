@@ -111,8 +111,8 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
               Text(
                 'Étape $step sur 4 · ${_stepName(step)}',
                 style: AppTextStyles.micro.copyWith(
-                  color: AppColors.text3,
-                  fontSize: 11,
+                  color: AppColors.text2,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w400,
                 ),
               ),
@@ -329,22 +329,19 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 32,
+      height: 44,
       child: Row(
         children: [
           Expanded(
             child: Text(
               'Nouvelle vidéo',
-              style: AppTextStyles.title.copyWith(
-                color: AppColors.text1,
-                fontSize: 19,
-              ),
+              style: AppTextStyles.screenTitle.copyWith(color: AppColors.text1),
             ),
           ),
           if (onCancel != null)
             _TextLink(
               label: 'Annuler',
-              color: AppColors.text3,
+              color: AppColors.text2,
               onTap: onCancel!,
             ),
         ],
@@ -358,7 +355,7 @@ class _TextLink extends StatelessWidget {
     required this.label,
     required this.color,
     required this.onTap,
-    this.fontSize = 12,
+    this.fontSize = 13.5,
     this.fontWeight = FontWeight.w400,
   });
 
@@ -376,7 +373,7 @@ class _TextLink extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
           child: Text(
             label,
             style: AppTextStyles.caption.copyWith(
@@ -507,7 +504,7 @@ class _FileStep extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: AppTextStyles.caption.copyWith(
                           color: AppColors.text3,
-                          fontSize: 11.5,
+                          fontSize: 13,
                           height: 17 / 11.5,
                         ),
                       ),
@@ -559,7 +556,7 @@ class _FileRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.label.copyWith(
                     color: AppColors.text1,
-                    fontSize: 12.5,
+                    fontSize: 13.5,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -567,7 +564,7 @@ class _FileRow extends StatelessWidget {
                   formatFileSize(file.size),
                   style: AppTextStyles.caption.copyWith(
                     color: AppColors.text3,
-                    fontSize: 11,
+                    fontSize: 12.5,
                   ),
                 ),
               ],
@@ -691,6 +688,7 @@ class _DetailsStep extends StatelessWidget {
           GnTextField(
             controller: titleController,
             label: 'Titre',
+            placeholder: 'Ex. : Marché de Madina',
             isRequired: true,
             errorText: titleError,
             enabled: !isLoading,
@@ -699,7 +697,8 @@ class _DetailsStep extends StatelessWidget {
           const SizedBox(height: 12),
           GnTextField(
             controller: descriptionController,
-            label: 'Description',
+            label: 'Description (facultatif)',
+            placeholder: 'De quoi parle votre vidéo ?',
             enabled: !isLoading,
             minLines: 3,
             maxLines: 5,
@@ -785,7 +784,7 @@ class _FreeTile extends StatelessWidget {
                 'Gratuite',
                 style: AppTextStyles.micro.copyWith(
                   color: selected ? AppColors.accent500 : AppColors.text3,
-                  fontSize: 10.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w400,
                 ),
               ),
@@ -794,7 +793,7 @@ class _FreeTile extends StatelessWidget {
                 'Prix = 0',
                 style: AppTextStyles.caption.copyWith(
                   color: selected ? AppColors.text1 : AppColors.text2,
-                  fontSize: 12.5,
+                  fontSize: 13.5,
                 ),
               ),
             ],
@@ -885,7 +884,7 @@ class _UploadingStep extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppTextStyles.caption.copyWith(
               color: failed ? AppColors.danger : AppColors.text2,
-              fontSize: 12.5,
+              fontSize: 13.5,
               fontWeight: failed ? FontWeight.w600 : FontWeight.w400,
             ),
           ),
@@ -897,7 +896,7 @@ class _UploadingStep extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppTextStyles.caption.copyWith(
               color: AppColors.text2,
-              fontSize: 11.5,
+              fontSize: 13,
             ),
           ),
           if (failed) ...[
@@ -917,7 +916,7 @@ class _UploadingStep extends StatelessWidget {
               child: _TextLink(
                 label: 'Abandonner l’envoi',
                 color: AppColors.danger,
-                fontSize: 12.5,
+                fontSize: 13.5,
                 fontWeight: FontWeight.w600,
                 onTap: onCancel,
               ),
@@ -930,7 +929,7 @@ class _UploadingStep extends StatelessWidget {
               textAlign: TextAlign.center,
               style: AppTextStyles.caption.copyWith(
                 color: AppColors.text3,
-                fontSize: 11,
+                fontSize: 12.5,
                 height: 17 / 11,
               ),
             ),
@@ -942,7 +941,7 @@ class _UploadingStep extends StatelessWidget {
                 child: _TextLink(
                   label: 'Annuler l’envoi',
                   color: AppColors.danger,
-                  fontSize: 12.5,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w600,
                   onTap: onCancel,
                 ),
@@ -1048,7 +1047,7 @@ class _ProcessingStep extends StatelessWidget {
               textAlign: TextAlign.center,
               style: AppTextStyles.caption.copyWith(
                 color: AppColors.text3,
-                fontSize: 12,
+                fontSize: 13.5,
                 height: 18 / 12,
               ),
             ),
@@ -1064,7 +1063,7 @@ class _ProcessingStep extends StatelessWidget {
               textAlign: TextAlign.center,
               style: AppTextStyles.caption.copyWith(
                 color: AppColors.warning,
-                fontSize: 11,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -1084,7 +1083,7 @@ class _ProcessingStep extends StatelessWidget {
               child: _TextLink(
                 label: 'Continuer en arrière-plan',
                 color: AppColors.text2,
-                fontSize: 12.5,
+                fontSize: 13.5,
                 onTap: onLeave,
               ),
             ),
