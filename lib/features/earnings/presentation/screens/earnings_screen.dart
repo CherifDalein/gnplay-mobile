@@ -364,6 +364,7 @@ class _LedgerTile extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
+              flex: 3,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -391,12 +392,20 @@ class _LedgerTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Text(
-              formatSignedAmount(entry.amount),
-              style: AppTextStyles.display(
-                color: amountColor,
-                size: 15,
-                weight: FontWeight.w700,
+            Flexible(
+              flex: 2,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  formatSignedAmount(entry.amount),
+                  maxLines: 1,
+                  style: AppTextStyles.display(
+                    color: amountColor,
+                    size: 15,
+                    weight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
             if (onTap != null) ...[
@@ -498,6 +507,7 @@ class _PayoutTile extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
+              flex: 3,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -521,20 +531,30 @@ class _PayoutTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  formatMoney(payout.amount, currency: currency),
-                  style: AppTextStyles.display(
-                    color: AppColors.text1,
-                    size: 14,
-                    weight: FontWeight.w700,
+            // Souple : un grand montant ou une police agrandie rétrécit le
+            // montant au lieu de déborder.
+            Flexible(
+              flex: 2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      formatMoney(payout.amount, currency: currency),
+                      maxLines: 1,
+                      style: AppTextStyles.display(
+                        color: AppColors.text1,
+                        size: 14,
+                        weight: FontWeight.w700,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                GnStatusPill(label: label, tone: tone),
-              ],
+                  const SizedBox(height: 4),
+                  GnStatusPill(label: label, tone: tone),
+                ],
+              ),
             ),
           ],
         ),

@@ -190,6 +190,33 @@ void main() {
     expect(find.text('Mouvement 19'), findsOneWidget, reason: 'sans doublon');
   });
 
+  testWidgets('360 px, police agrandie, grands montants : aucun débordement', (
+    tester,
+  ) async {
+    usePhoneScreen(tester, height: 1600);
+    final api = WalletApi(ledgerSize: 0)
+      ..ledger = [
+        txJson(1, amount: 987654321),
+        txJson(
+          2,
+          type: 'withdrawal',
+          direction: 'debit',
+          amount: 987654321,
+          at: '2026-06-19T10:00:00Z',
+          refType: 'payout',
+          refId: 'p9',
+        ),
+      ]
+      ..payouts = [payoutJson('p1', 'completed', amount: 987654321)];
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(earningsApp(api));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Solde disponible'), findsOneWidget);
+  });
+
   testWidgets('soldes, devise du pays, montants signés et couleurs', (
     tester,
   ) async {

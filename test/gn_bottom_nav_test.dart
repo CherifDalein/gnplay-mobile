@@ -135,4 +135,37 @@ void main() {
     expect(tops[1], closeTo(tops[0], 0.5));
     expect(tops[2], closeTo(tops[0], 0.5));
   });
+
+  testWidgets('320 px, police agrandie : cinq onglets sans débordement', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: GnBottomNav(
+            currentIndex: 3,
+            onTap: (_) {},
+            items: const [
+              GnBottomNavItem(icon: Icon(Icons.home), label: 'Accueil'),
+              GnBottomNavItem(icon: Icon(Icons.movie), label: 'Vidéos'),
+              GnBottomNavItem(
+                icon: Icon(Icons.add),
+                label: 'Publier',
+                isFab: true,
+              ),
+              GnBottomNavItem(icon: Icon(Icons.wallet), label: 'Gains'),
+              GnBottomNavItem(icon: Icon(Icons.person), label: 'Profil'),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -147,6 +147,15 @@ void main() {
       expect(find.text('Se déconnecter'), findsOneWidget);
     });
 
+    testWidgets('360 px, police agrandie : aucun débordement', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Informations personnelles'), findsOneWidget);
+    });
+
     testWidgets('regroupé : mon compte, paramètres, pays et langue', (
       tester,
     ) async {

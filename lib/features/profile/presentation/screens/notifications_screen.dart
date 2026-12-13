@@ -225,7 +225,7 @@ class _NotificationRow extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 13),
           decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.surface1)),
+            border: Border(bottom: BorderSide(color: AppColors.border1)),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
