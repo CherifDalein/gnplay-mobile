@@ -97,4 +97,42 @@ void main() {
     expect(style('Accueil').fontWeight, FontWeight.w800);
     expect(style('Profil').fontWeight, FontWeight.w500);
   });
+
+  testWidgets('le haut du bouton Publier reçoit les touchers, les libellés '
+      'sont alignés', (tester) async {
+    var tapped = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: GnBottomNav(
+            currentIndex: 0,
+            onTap: (i) => tapped = i + 10,
+            items: const [
+              GnBottomNavItem(icon: Icon(Icons.home), label: 'Accueil'),
+              GnBottomNavItem(
+                icon: Icon(Icons.add),
+                label: 'Publier',
+                isFab: true,
+              ),
+              GnBottomNavItem(icon: Icon(Icons.person), label: 'Profil'),
+            ],
+          ),
+        ),
+      ),
+    );
+    final bar = tester.getRect(find.byType(GnBottomNav));
+    // Le bouton dépasse de la barre peinte : son haut est dans la zone du widget.
+    await tester.tapAt(Offset(bar.center.dx, bar.top + 3));
+    expect(tapped, 11);
+    // Au-dessus de la barre peinte, un autre onglet ne réagit pas.
+    tapped = 0;
+    await tester.tapAt(Offset(bar.left + 20, bar.top + 3));
+    expect(tapped, 0);
+    final tops = [
+      for (final l in ['Accueil', 'Publier', 'Profil'])
+        tester.getRect(find.text(l)).top,
+    ];
+    expect(tops[1], closeTo(tops[0], 0.5));
+    expect(tops[2], closeTo(tops[0], 0.5));
+  });
 }
