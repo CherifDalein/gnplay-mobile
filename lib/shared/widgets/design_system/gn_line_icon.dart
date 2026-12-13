@@ -262,6 +262,11 @@ class _GnLineIconPainter extends CustomPainter {
       return;
     }
 
+    if (filled && _paintSolid(canvas, size)) {
+      canvas.restore();
+      return;
+    }
+
     switch (icon) {
       case GnLineIconData.home:
         _path(canvas, paint, [
@@ -376,6 +381,104 @@ class _GnLineIconPainter extends CustomPainter {
     }
 
     canvas.restore();
+  }
+
+  /// Variante pleine des quatre icônes de la barre de navigation (accueil,
+  /// vidéo, portefeuille, profil). Les détails intérieurs sont évidés
+  /// (transparents) pour rester lisibles sur n'importe quel fond. Renvoie
+  /// faux pour les autres icônes, qui gardent leur rendu habituel.
+  bool _paintSolid(Canvas canvas, Size size) {
+    if (icon != GnLineIconData.home &&
+        icon != GnLineIconData.video &&
+        icon != GnLineIconData.wallet &&
+        icon != GnLineIconData.user) {
+      return false;
+    }
+    final fill = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    final edge = Paint()
+      ..color = color
+      ..strokeWidth = strokeWidth
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+    final hole = Paint()
+      ..blendMode = BlendMode.clear
+      ..style = PaintingStyle.fill;
+    final holeLine = Paint()
+      ..blendMode = BlendMode.clear
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3
+      ..strokeCap = StrokeCap.round;
+
+    canvas.saveLayer(const Rect.fromLTWH(0, 0, 24, 24), Paint());
+    void solid(Path path) {
+      canvas.drawPath(path, fill);
+      canvas.drawPath(path, edge);
+    }
+
+    switch (icon) {
+      case GnLineIconData.home:
+        solid(
+          Path()
+            ..moveTo(3.5, 10.5)
+            ..lineTo(12, 4)
+            ..lineTo(20.5, 10.5)
+            ..lineTo(20.5, 20)
+            ..lineTo(14.8, 20)
+            ..lineTo(14.8, 14)
+            ..lineTo(9.2, 14)
+            ..lineTo(9.2, 20)
+            ..lineTo(3.5, 20)
+            ..close(),
+        );
+      case GnLineIconData.video:
+        solid(
+          Path()..addRRect(
+            RRect.fromRectAndRadius(
+              const Rect.fromLTWH(4, 6.5, 16, 11),
+              const Radius.circular(2),
+            ),
+          ),
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(10, 9.3)
+            ..lineTo(15.2, 12)
+            ..lineTo(10, 14.7)
+            ..close(),
+          hole,
+        );
+      case GnLineIconData.wallet:
+        solid(
+          Path()..addRRect(
+            RRect.fromRectAndRadius(
+              const Rect.fromLTWH(4, 7, 16, 11),
+              const Radius.circular(2),
+            ),
+          ),
+        );
+        canvas.drawLine(
+          const Offset(4, 10.4),
+          const Offset(20, 10.4),
+          holeLine,
+        );
+        canvas.drawCircle(const Offset(16.4, 14.2), 1.1, hole);
+      case GnLineIconData.user:
+        canvas.drawCircle(const Offset(12, 8.2), 3.4, fill);
+        solid(
+          Path()
+            ..moveTo(5.5, 20)
+            ..cubicTo(6.3, 15.9, 9, 14, 12, 14)
+            ..cubicTo(15, 14, 17.7, 15.9, 18.5, 20)
+            ..close(),
+        );
+      default:
+        break;
+    }
+    canvas.restore();
+    return true;
   }
 
   void _path(Canvas canvas, Paint paint, List<Offset> points) {

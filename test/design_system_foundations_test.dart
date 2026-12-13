@@ -357,7 +357,7 @@ void main() {
       );
     }
 
-    testWidgets('hauteur 86, flou d\'arrière-plan, icônes 22 px', (
+    testWidgets('hauteur 86, fond uni, icônes 26 px, bouton central 56 px', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -367,12 +367,13 @@ void main() {
         ),
       );
       expect(tester.getSize(find.byType(GnBottomNav)).height, 86);
-      expect(find.byType(BackdropFilter), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNothing);
 
       for (final icon in tester.widgetList<GnLineIcon>(
         find.byType(GnLineIcon),
       )) {
-        // L'icône est mise à l'échelle par un FittedBox dans une boîte de 22 px.
+        // L'icône est mise à l'échelle par un FittedBox : 26 px pour un
+        // onglet, 28 px dans le bouton central de 56 px.
         final box = tester.getSize(
           find
               .ancestor(
@@ -381,7 +382,12 @@ void main() {
               )
               .first,
         );
-        expect(box.width, closeTo(22, 0.01), reason: '${icon.icon}');
+        final isFab = icon.icon == GnLineIconData.plus;
+        expect(
+          box.width,
+          closeTo(isFab ? 28 : 26, 0.01),
+          reason: '${icon.icon}',
+        );
       }
     });
 

@@ -49,7 +49,7 @@ class AppColors {
   static const infoBg = Color(0x245799E8);
 
   /// Fond semi-transparent de la barre de navigation basse.
-  static const navBg = Color(0xF0101114);
+  static const navBg = Color(0xFF101114);
   static const navBorder = border2;
 
   // --- Nuances dérivées ---
