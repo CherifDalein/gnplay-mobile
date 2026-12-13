@@ -468,28 +468,24 @@ class _TitleBlock extends StatelessWidget {
                 children: [
                   Text(
                     video.title,
-                    style: AppTextStyles.title.copyWith(
+                    style: AppTextStyles.screenTitle.copyWith(
                       color: AppColors.text1,
-                      fontSize: 19,
-                      height: 25 / 19,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     meta,
-                    style: AppTextStyles.caption.copyWith(
+                    style: AppTextStyles.bodySm.copyWith(
                       color: videoStatusTone(video) == GnStatusTone.danger
                           ? AppColors.danger
                           : AppColors.text2,
-                      fontSize: 12,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     dateLabel,
-                    style: AppTextStyles.caption.copyWith(
+                    style: AppTextStyles.bodySm.copyWith(
                       color: AppColors.text3,
-                      fontSize: 12,
                     ),
                   ),
                 ],
@@ -514,7 +510,7 @@ class _TitleBlock extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             description,
-            style: AppTextStyles.bodySm.copyWith(color: AppColors.text2),
+            style: AppTextStyles.body.copyWith(color: AppColors.text2),
           ),
         ],
       ],
@@ -635,78 +631,143 @@ class _StatsContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final percent = analytics.completionPercent;
 
-    Widget row(List<Widget> tiles) => IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < tiles.length; i++) ...[
-            if (i > 0) const SizedBox(width: 9),
-            Expanded(child: tiles[i]),
-          ],
-        ],
-      ),
-    );
-
+    // Les deux chiffres qui comptent (audience et revenu) dominent ; le reste
+    // est une liste sobre, sans carte.
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        row([
-          GnMetricTile(value: formatGrouped(analytics.views), label: 'Vues'),
-          GnMetricTile(
-            value: formatGrouped(analytics.uniqueViewers),
-            label: 'Spectateurs uniques',
-          ),
-          GnMetricTile(
-            value: formatGrouped(analytics.completedViews),
-            label: 'Vues complétées',
-          ),
-        ]),
-        const SizedBox(height: 9),
-        row([
-          GnMetricTile(
-            value: formatGrouped(analytics.likesCount),
-            label: 'Likes',
-          ),
-          GnMetricTile(
-            value: formatGrouped(analytics.purchasesCount),
-            label: 'Achats',
-          ),
-          GnMetricTile(
-            value: formatGrouped(analytics.revenue),
-            label: 'Revenu net ($currency)',
-            valueColor: AppColors.accent300,
-          ),
-        ]),
-        const SizedBox(height: 9),
-        GnCard(
-          radius: AppRadii.r13,
-          padding: const EdgeInsets.all(13),
-          child: Column(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Taux de complétion moyen',
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.text2,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '${percent.round()} %',
-                    style: AppTextStyles.caption.copyWith(
-                      color: AppColors.text1,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+              Expanded(
+                child: _HeadlineStat(
+                  value: formatGrouped(analytics.views),
+                  label: 'Vues',
+                ),
               ),
-              const SizedBox(height: 9),
-              GnProgressBar(value: percent / 100),
+              const VerticalDivider(
+                width: AppSpacing.x5,
+                thickness: 1,
+                color: AppColors.border1,
+              ),
+              Expanded(
+                child: _HeadlineStat(
+                  value: formatGrouped(analytics.revenue),
+                  label: 'Revenu net ($currency)',
+                  valueColor: AppColors.accent300,
+                ),
+              ),
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.x3),
+        _StatRow(
+          label: 'Spectateurs uniques',
+          value: formatGrouped(analytics.uniqueViewers),
+        ),
+        _StatRow(
+          label: 'Vues complétées',
+          value: formatGrouped(analytics.completedViews),
+        ),
+        _StatRow(label: 'Likes', value: formatGrouped(analytics.likesCount)),
+        _StatRow(
+          label: 'Achats',
+          value: formatGrouped(analytics.purchasesCount),
+        ),
+        const SizedBox(height: AppSpacing.x3),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Taux de complétion moyen',
+                style: AppTextStyles.bodySm.copyWith(color: AppColors.text2),
+              ),
+            ),
+            Text(
+              '${percent.round()} %',
+              style: AppTextStyles.label.copyWith(
+                color: AppColors.text1,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.x2),
+        GnProgressBar(value: percent / 100),
       ],
+    );
+  }
+}
+
+class _HeadlineStat extends StatelessWidget {
+  const _HeadlineStat({
+    required this.value,
+    required this.label,
+    this.valueColor = AppColors.text1,
+  });
+
+  final String value;
+  final String label;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: AppTextStyles.amountXl.copyWith(color: valueColor),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: AppTextStyles.bodySm.copyWith(color: AppColors.text2),
+        ),
+      ],
+    );
+  }
+}
+
+class _StatRow extends StatelessWidget {
+  const _StatRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.border1)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.x3),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: AppTextStyles.body.copyWith(color: AppColors.text2),
+              ),
+            ),
+            Text(
+              value,
+              style: AppTextStyles.label.copyWith(
+                color: AppColors.text1,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -718,34 +779,30 @@ class _StatsLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface1,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        side: const BorderSide(color: AppColors.border1),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return Semantics(
+      button: true,
       child: InkWell(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadii.md),
         child: SizedBox(
-          height: 48,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Voir les statistiques détaillées',
-                    style: AppTextStyles.bodyText(
-                      size: 13.5,
-                      weight: FontWeight.w600,
-                      color: AppColors.text1,
-                    ),
+          height: 52,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Voir les statistiques détaillées',
+                  style: AppTextStyles.label.copyWith(
+                    color: AppColors.accent500,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const GnLineIcon(GnLineIconData.chevronRight, size: 18),
-              ],
-            ),
+              ),
+              const GnLineIcon(
+                GnLineIconData.chevronRight,
+                size: 18,
+                color: AppColors.accent500,
+              ),
+            ],
           ),
         ),
       ),
@@ -784,39 +841,42 @@ class _PublishCard extends StatelessWidget {
       subtitle = 'Non visible dans le catalogue public';
     }
 
-    return GnCard(
-      radius: AppRadii.r13,
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTextStyles.label.copyWith(
-                    color: AppColors.text1,
-                    fontSize: 13,
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border.symmetric(
+          horizontal: BorderSide(color: AppColors.border1),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.x3),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTextStyles.label.copyWith(color: AppColors.text1),
                   ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppColors.text3,
-                    fontSize: 11,
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: AppTextStyles.bodySm.copyWith(
+                      color: AppColors.text2,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          GnSwitch(
-            value: video.isPublished,
-            loading: busy,
-            onChanged: canToggle ? onToggle : null,
-            semanticLabel: 'Publier la vidéo dans le catalogue',
-          ),
-        ],
+            GnSwitch(
+              value: video.isPublished,
+              loading: busy,
+              onChanged: canToggle ? onToggle : null,
+              semanticLabel: 'Publier la vidéo dans le catalogue',
+            ),
+          ],
+        ),
       ),
     );
   }
