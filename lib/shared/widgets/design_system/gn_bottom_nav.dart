@@ -23,7 +23,7 @@ class GnBottomNavItem {
 ///
 /// Hauteur 86 (la zone de l'indicateur système est comprise dans ces 86 ;
 /// elle ne s'y ajoute que si elle est plus grande que ce qui reste sous les
-/// libellés), fond translucide avec flou 14, icônes 22 px, libellés 9.5.
+/// libellés), fond translucide avec flou 14, icônes 22 px, libellés 11.
 /// Les icônes fournies sont redimensionnées à 22 px quelle que soit leur taille.
 class GnBottomNav extends StatelessWidget {
   const GnBottomNav({
@@ -94,7 +94,7 @@ class GnBottomNav extends StatelessWidget {
                                   color: isActive
                                       ? AppColors.accent500
                                       : AppColors.text3,
-                                  fontSize: 9.5,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -130,15 +130,17 @@ class _BottomNavIcon extends StatelessWidget {
           height: 48,
           decoration: const BoxDecoration(
             shape: BoxShape.circle,
-            gradient: AppGradients.ctaFab,
-            boxShadow: AppShadows.fab,
+            color: AppColors.accent500,
           ),
           child: Center(
             child: SizedBox.square(
               dimension: 22,
               child: FittedBox(
                 child: IconTheme(
-                  data: const IconThemeData(color: AppColors.text1, size: 22),
+                  data: const IconThemeData(
+                    color: AppColors.textInverse,
+                    size: 22,
+                  ),
                   child: item.icon,
                 ),
               ),

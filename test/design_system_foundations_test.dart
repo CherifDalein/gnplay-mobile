@@ -41,52 +41,76 @@ void main() {
       expect(AppRadii.xl, 20);
     });
 
-    test('ombres card et fab', () {
+    test('ombre card', () {
       expect(AppShadows.card.single.blurRadius, 30);
       expect(AppShadows.card.single.offset, const Offset(0, 12));
-      expect(AppShadows.fab.single.blurRadius, 20);
-      expect(AppShadows.fab.single.offset, const Offset(0, 8));
     });
 
-    test('couleurs en dur promues en tokens', () {
-      expect(AppColors.surfaceNeutral, const Color(0xFF22222A));
-      expect(AppColors.thumbStripeB, const Color(0xFF1A0C12));
-      expect(AppColors.fgMuted, const Color(0xFF8B8B95));
+    test('palette : fonds, surfaces et accent unique', () {
+      expect(AppColors.bgApp, const Color(0xFF101114));
+      expect(AppColors.surface2, const Color(0xFF181A20));
+      expect(AppColors.surface1, const Color(0xFF1C1E23));
+      expect(AppColors.surface3, const Color(0xFF252830));
+      expect(AppColors.accent500, const Color(0xFFF4B942));
+      expect(AppColors.text1, const Color(0xFFF5F5F5));
+      expect(AppColors.text2, const Color(0xFFA1A1AA));
+      expect(AppColors.border1, const Color(0xFF30333B));
+      expect(AppColors.success, const Color(0xFF35B879));
+      expect(AppColors.danger, const Color(0xFFE65D5D));
+      expect(AppColors.info, const Color(0xFF5799E8));
     });
 
-    test('dégradé brand : fin à 130 % ramenée à 100 %', () {
-      expect(AppGradients.brand.colors.first, AppColors.brand900);
-      expect(AppGradients.brand.colors.last, const Color(0xFF9D1639));
-      // Contrôle : lerp(brand800, brand500, 0.625) == #9D1639.
-      final lerped = Color.lerp(AppColors.brand800, AppColors.brand500, 0.625)!;
-      expect(lerped.toARGB32(), 0xFF9D1639);
+    double luminance(Color c) => c.computeLuminance();
+    double contrast(Color a, Color b) {
+      final l1 = luminance(a), l2 = luminance(b);
+      final hi = l1 > l2 ? l1 : l2, lo = l1 > l2 ? l2 : l1;
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    test('contrastes lisibles (WCAG AA : 4,5:1) sur fond et surfaces', () {
+      for (final bg in [
+        AppColors.bgApp,
+        AppColors.surface1,
+        AppColors.surface3,
+      ]) {
+        expect(contrast(AppColors.text1, bg), greaterThan(4.5));
+        expect(contrast(AppColors.text2, bg), greaterThan(4.5));
+        expect(contrast(AppColors.text3, bg), greaterThan(4.5));
+        expect(contrast(AppColors.accent500, bg), greaterThan(4.5));
+      }
+      // Texte sombre sur le bouton or.
+      expect(
+        contrast(AppColors.textInverse, AppColors.accent500),
+        greaterThan(4.5),
+      );
     });
 
-    testWidgets('polices : helpers Sora / Inter via google_fonts', (
-      tester,
-    ) async {
+    testWidgets('police : Manrope via google_fonts', (tester) async {
       final display = AppTextStyles.display(
         size: 17,
         weight: FontWeight.w700,
         color: Colors.white,
       );
-      expect(display.fontFamily, startsWith('Sora'));
+      expect(display.fontFamily, startsWith('Manrope'));
       expect(display.fontSize, 17);
       expect(display.color, Colors.white);
 
       final body = AppTextStyles.bodyText(size: 12);
-      expect(body.fontFamily, startsWith('Inter'));
+      expect(body.fontFamily, startsWith('Manrope'));
       expect(body.fontSize, 12);
 
       expect(AppTextStyles.screenTitle.fontSize, 22);
       expect(AppTextStyles.appBarTitle.fontSize, 17);
       expect(AppTextStyles.authTitle.fontSize, 24);
-      expect(AppTextStyles.buttonLabel.fontFamily, startsWith('Sora'));
+      expect(AppTextStyles.buttonLabel.fontFamily, startsWith('Manrope'));
+      // Pas de texte minuscule.
+      expect(AppTextStyles.micro.fontSize, greaterThanOrEqualTo(11));
+      expect(AppTextStyles.caption.fontSize, greaterThanOrEqualTo(12));
     });
 
     testWidgets('AppFonts reste disponible (compatibilité)', (tester) async {
-      expect(AppFonts.display, 'Sora');
-      expect(AppFonts.body, 'Inter');
+      expect(AppFonts.display, 'Manrope');
+      expect(AppFonts.body, 'Manrope');
     });
   });
 
@@ -230,10 +254,10 @@ void main() {
   });
 
   group('GnButton', () {
-    testWidgets('le libellé utilise Sora via google_fonts', (tester) async {
+    testWidgets('le libellé utilise Manrope via google_fonts', (tester) async {
       await pumpApp(tester, GnButton(label: 'Continuer', onPressed: () {}));
       final text = tester.widget<Text>(find.text('Continuer'));
-      expect(text.style?.fontFamily, startsWith('Sora'));
+      expect(text.style?.fontFamily, startsWith('Manrope'));
       expect(text.style?.fontWeight, FontWeight.w700);
     });
 

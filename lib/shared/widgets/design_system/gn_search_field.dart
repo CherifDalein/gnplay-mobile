@@ -96,7 +96,7 @@ class _GnSearchFieldState extends State<GnSearchField> {
           color: AppColors.surface1,
           borderRadius: BorderRadius.circular(AppRadii.md),
           border: Border.all(
-            color: focused ? AppColors.brand500 : AppColors.border1,
+            color: focused ? AppColors.accent500 : AppColors.border1,
           ),
         ),
         child: Row(

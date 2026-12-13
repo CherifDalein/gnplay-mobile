@@ -15,7 +15,7 @@ class GnAppBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(gradient: AppGradients.appBackground),
+      decoration: const BoxDecoration(color: AppColors.bgApp),
       child: Padding(padding: padding, child: child),
     );
   }

@@ -154,7 +154,7 @@ class _HeroPanel extends StatelessWidget {
     return SizedBox(
       height: 300,
       child: DecoratedBox(
-        decoration: const BoxDecoration(gradient: AppGradients.brand),
+        decoration: const BoxDecoration(color: AppColors.surface2),
         child: CustomPaint(
           painter: const _VerticalStripePainter(),
           child: Stack(

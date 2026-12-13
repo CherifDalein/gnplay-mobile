@@ -44,7 +44,7 @@ class GnStateIconTile extends StatelessWidget {
     super.key,
     required this.icon,
     required this.compact,
-    this.color = AppColors.brand500,
+    this.color = AppColors.accent500,
   });
 
   final Widget icon;
@@ -58,7 +58,7 @@ class GnStateIconTile extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: AppColors.brandTint18,
+        color: AppColors.accentTint18,
         borderRadius: BorderRadius.circular(
           compact ? AppRadii.md : AppRadii.lg,
         ),

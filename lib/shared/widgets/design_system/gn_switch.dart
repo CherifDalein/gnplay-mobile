@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
 
-/// Interrupteur de la maquette (`ToggleSwitch.jsx`) : piste `brand600` quand
+/// Interrupteur de la maquette (`ToggleSwitch.jsx`) : piste or (`accent500`) quand
 /// il est actif, `border1` sinon, pastille blanche, transition de 180 ms.
 ///
 /// - Taille normale 46x26 (bouton 20) ; [compact] : 44x25 (bouton 19), pour
@@ -40,7 +40,7 @@ class GnSwitch extends StatelessWidget {
 
     final trackColor = loading
         ? AppColors.surface3
-        : (value ? AppColors.brand600 : AppColors.border1);
+        : (value ? AppColors.accent500 : AppColors.border1);
 
     return Semantics(
       toggled: value,
@@ -85,7 +85,7 @@ class GnSwitch extends StatelessWidget {
                                 height: 10,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 1.6,
-                                  color: AppColors.brand600,
+                                  color: AppColors.accent500,
                                 ),
                               )
                             : null,

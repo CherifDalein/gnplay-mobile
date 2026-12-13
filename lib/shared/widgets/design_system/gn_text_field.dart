@@ -95,7 +95,7 @@ class GnTextField extends StatelessWidget {
         border: _border(AppColors.border1),
         enabledBorder: _border(AppColors.border1),
         disabledBorder: _border(AppColors.border2),
-        focusedBorder: _border(AppColors.brand700),
+        focusedBorder: _border(AppColors.accent500),
         errorBorder: _border(AppColors.danger),
         focusedErrorBorder: _border(AppColors.danger),
       ),

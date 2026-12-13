@@ -203,11 +203,7 @@ class GnProgressBar extends StatelessWidget {
             FractionallySizedBox(
               widthFactor: value.clamp(0, 1).toDouble(),
               alignment: Alignment.centerLeft,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [AppColors.brand600, color]),
-                ),
-              ),
+              child: DecoratedBox(decoration: BoxDecoration(color: color)),
             ),
           ],
         ),
@@ -371,7 +367,7 @@ class _StripedPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.brand950,
+        color: AppColors.surface2,
         border: Border.all(color: AppColors.border1),
       ),
       child: CustomPaint(

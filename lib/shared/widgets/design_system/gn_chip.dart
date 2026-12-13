@@ -6,10 +6,10 @@ import 'gn_line_icon.dart';
 /// Pastille de filtre (pill 12/600).
 ///
 /// - Normale : fond `surface1`, bordure `border1`, texte `text2`.
-/// - [selected] : fond `brand600`, bordure `brand500`, texte blanc.
+/// - [selected] : fond teinté or, bordure or, texte or.
 /// - Avec [onDeleted] : chip « filtre actif » à fermer (fond teinté, croix).
 ///
-/// Hauteur 36 px.
+/// Hauteur 40 px.
 class GnChip extends StatelessWidget {
   const GnChip({
     super.key,
@@ -43,13 +43,13 @@ class GnChip extends StatelessWidget {
     final Color border;
     final Color foreground;
     if (_removable) {
-      background = AppColors.brandTint20;
-      border = AppColors.brand500;
+      background = AppColors.accentTint20;
+      border = AppColors.accent500;
       foreground = AppColors.text1;
     } else if (selected) {
-      background = AppColors.brand600;
-      border = AppColors.brand500;
-      foreground = AppColors.text1;
+      background = AppColors.accentTint20;
+      border = AppColors.accent500;
+      foreground = AppColors.accent500;
     } else {
       background = AppColors.surface1;
       border = AppColors.border1;
@@ -74,7 +74,7 @@ class GnChip extends StatelessWidget {
           child: InkWell(
             onTap: callback,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 36),
+              constraints: const BoxConstraints(minHeight: 40),
               child: Padding(
                 padding: EdgeInsets.only(left: 13, right: _removable ? 11 : 13),
                 child: Row(
@@ -86,7 +86,7 @@ class GnChip extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.bodyText(
-                          size: 12,
+                          size: 13.5,
                           weight: FontWeight.w600,
                           color: foreground,
                         ),

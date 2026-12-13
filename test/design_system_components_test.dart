@@ -277,14 +277,14 @@ void main() {
       }
 
       expect(find.text('12'), findsOneWidget);
-      expect(colorOf('Vidéos'), AppColors.brand600);
+      expect(colorOf('Vidéos'), AppColors.accent500);
       expect(colorOf('Séries'), Colors.transparent);
 
       await tester.tap(find.text('Séries'));
       await tester.pumpAndSettle();
 
       expect(changes, ['series']);
-      expect(colorOf('Séries'), AppColors.brand600);
+      expect(colorOf('Séries'), AppColors.accent500);
       expect(colorOf('Vidéos'), Colors.transparent);
 
       // Toucher l'onglet déjà actif ne déclenche rien.
@@ -651,7 +651,7 @@ void main() {
       }
 
       await pumpApp(tester, GnSwitch(value: true, onChanged: (_) {}));
-      expect(track(), AppColors.brand600);
+      expect(track(), AppColors.accent500);
       await pumpApp(tester, GnSwitch(value: false, onChanged: (_) {}));
       await tester.pumpAndSettle();
       expect(track(), AppColors.border1);

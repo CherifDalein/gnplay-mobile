@@ -278,9 +278,9 @@ class _BalanceCards extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              gradient: AppGradients.brandSoft,
+              color: AppColors.surface1,
               borderRadius: BorderRadius.circular(AppRadii.lg),
-              border: Border.all(color: AppColors.brand500),
+              border: Border.all(color: AppColors.accent500),
             ),
             child: _BalanceCardContent(
               label: 'RETIRABLE',
@@ -289,8 +289,8 @@ class _BalanceCards extends StatelessWidget {
                 withCurrency: false,
               ),
               caption: '$currency · gains nets',
-              labelColor: AppColors.onBrand75,
-              captionColor: AppColors.onBrand60,
+              labelColor: AppColors.text2,
+              captionColor: AppColors.text3,
               valueColor: AppColors.accent300,
               trailing: InkWell(
                 onTap: onInfoTap,
@@ -466,8 +466,8 @@ class _LedgerTile extends StatelessWidget {
         foreground: AppColors.success,
       ),
       WalletLedgerKind.payout => const _LedgerColors(
-        background: AppColors.brandTint18,
-        foreground: AppColors.brand500,
+        background: AppColors.accentTint18,
+        foreground: AppColors.accent500,
       ),
       WalletLedgerKind.topup => const _LedgerColors(
         background: AppColors.infoBg,

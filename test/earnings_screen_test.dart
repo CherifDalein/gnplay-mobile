@@ -217,7 +217,7 @@ void main() {
     expect(find.textContaining('-500'), findsNothing);
 
     final payoutAmount = tester.widget<Text>(find.text('−500 000'));
-    expect(payoutAmount.style?.color, AppColors.brand500);
+    expect(payoutAmount.style?.color, AppColors.accent500);
     expect(
       tester.widget<Text>(find.text('+126 000')).style?.color,
       AppColors.success,

@@ -441,9 +441,9 @@ class _ProviderTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? AppColors.brandTint22 : AppColors.surface1,
+            color: selected ? AppColors.accentTint20 : AppColors.surface1,
             border: Border.all(
-              color: selected ? AppColors.brand500 : AppColors.border1,
+              color: selected ? AppColors.accent500 : AppColors.border1,
             ),
             borderRadius: BorderRadius.circular(AppRadii.md),
           ),
