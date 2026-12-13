@@ -138,8 +138,8 @@ class _PayoutRequestScreenState extends ConsumerState<PayoutRequestScreen> {
             child: Row(
               children: [
                 Text(
-                  'Solde retirable',
-                  style: AppTextStyles.caption.copyWith(color: AppColors.text3),
+                  'Solde disponible',
+                  style: AppTextStyles.body.copyWith(color: AppColors.text2),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -152,7 +152,7 @@ class _PayoutRequestScreenState extends ConsumerState<PayoutRequestScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.heading.copyWith(
-                      color: AppColors.accent300,
+                      color: AppColors.text1,
                     ),
                   ),
                 ),
@@ -161,8 +161,11 @@ class _PayoutRequestScreenState extends ConsumerState<PayoutRequestScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            'Montant',
-            style: AppTextStyles.fieldLabel.copyWith(color: AppColors.text2),
+            'Montant à retirer',
+            style: AppTextStyles.fieldLabel.copyWith(
+              color: AppColors.text2,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 8),
           GnCard(
@@ -203,8 +206,8 @@ class _PayoutRequestScreenState extends ConsumerState<PayoutRequestScreen> {
               Expanded(
                 child: Text(
                   helper,
-                  style: AppTextStyles.micro.copyWith(
-                    color: hasError ? AppColors.danger : AppColors.text3,
+                  style: AppTextStyles.bodySm.copyWith(
+                    color: hasError ? AppColors.danger : AppColors.text2,
                   ),
                 ),
               ),
@@ -216,9 +219,9 @@ class _PayoutRequestScreenState extends ConsumerState<PayoutRequestScreen> {
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 child: Text(
                   'Tout retirer',
-                  style: AppTextStyles.micro.copyWith(
+                  style: AppTextStyles.label.copyWith(
                     color: AppColors.accent500,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -232,8 +235,11 @@ class _PayoutRequestScreenState extends ConsumerState<PayoutRequestScreen> {
           ),
           const SizedBox(height: 18),
           Text(
-            'Opérateur mobile money',
-            style: AppTextStyles.fieldLabel.copyWith(color: AppColors.text2),
+            'Moyen de paiement (mobile money)',
+            style: AppTextStyles.fieldLabel.copyWith(
+              color: AppColors.text2,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 9),
           if (providersState.isLoading && providers.isEmpty)
@@ -248,7 +254,7 @@ class _PayoutRequestScreenState extends ConsumerState<PayoutRequestScreen> {
           else if (providers.isEmpty)
             Text(
               'Aucun opérateur disponible pour votre pays.',
-              style: AppTextStyles.caption.copyWith(color: AppColors.text3),
+              style: AppTextStyles.body.copyWith(color: AppColors.text2),
             )
           else
             _ProviderGrid(
@@ -260,7 +266,7 @@ class _PayoutRequestScreenState extends ConsumerState<PayoutRequestScreen> {
           const SizedBox(height: 16),
           GnTextField(
             controller: _phoneController,
-            label: 'Numéro destinataire',
+            label: 'Numéro qui recevra l’argent',
             keyboardType: TextInputType.phone,
             enabled: !isLoading,
           ),
@@ -437,7 +443,7 @@ class _ProviderTile extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadii.md),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 52),
+          constraints: const BoxConstraints(minHeight: 56),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           alignment: Alignment.center,
           decoration: BoxDecoration(
@@ -457,7 +463,7 @@ class _ProviderTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.label.copyWith(
                   color: selected ? AppColors.text1 : AppColors.text2,
-                  fontSize: 12,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -465,10 +471,7 @@ class _ProviderTile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   delay,
-                  style: AppTextStyles.micro.copyWith(
-                    color: AppColors.text3,
-                    fontSize: 9.5,
-                  ),
+                  style: AppTextStyles.micro.copyWith(color: AppColors.text2),
                 ),
               ],
             ],

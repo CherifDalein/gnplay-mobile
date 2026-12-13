@@ -210,14 +210,18 @@ void main() {
     await tester.pumpWidget(earningsApp(api));
     await tester.pumpAndSettle();
 
-    expect(find.text('GNF · tout confondu'), findsOneWidget);
-    expect(find.text('GNF · gains nets'), findsOneWidget);
+    expect(find.text('Solde disponible'), findsOneWidget);
+    expect(
+      find.textContaining('Portefeuille (recharges comprises)'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Revenus ce mois-ci'), findsOneWidget);
     expect(find.text('+126 000'), findsOneWidget);
     expect(find.text('−500 000'), findsOneWidget);
     expect(find.textContaining('-500'), findsNothing);
 
     final payoutAmount = tester.widget<Text>(find.text('−500 000'));
-    expect(payoutAmount.style?.color, AppColors.accent500);
+    expect(payoutAmount.style?.color, AppColors.text1);
     expect(
       tester.widget<Text>(find.text('+126 000')).style?.color,
       AppColors.success,
@@ -233,8 +237,7 @@ void main() {
     final api = WalletApi();
     await tester.pumpWidget(earningsApp(api, phone: '+221771234567'));
     await tester.pumpAndSettle();
-    expect(find.text('XOF · tout confondu'), findsOneWidget);
-    expect(find.text('XOF · gains nets'), findsOneWidget);
+    expect(find.text('XOF'), findsOneWidget);
     expect(find.textContaining('GNF'), findsNothing);
   });
 
@@ -305,16 +308,11 @@ void main() {
   });
 
   testWidgets('erreur de la première page puis réessai', (tester) async {
-    usePhoneScreen(tester);
+    usePhoneScreen(tester, height: 4000);
     final api = WalletApi()..failLedger = 1;
     await tester.pumpWidget(earningsApp(api));
     await tester.pumpAndSettle();
     expect(find.text('Mouvement 0'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('Réessayer'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
     await tester.tap(find.text('Réessayer'));
     await tester.pumpAndSettle();
     expect(find.text('Mouvement 0'), findsOneWidget);
@@ -384,4 +382,40 @@ void main() {
     expect(find.text('2 000 GNF'), findsOneWidget);
     expect(find.text('1 000 GNF'), findsOneWidget);
   });
+
+  testWidgets(
+    'solde disponible à zéro : explication et pas de bouton Retirer',
+    (tester) async {
+      usePhoneScreen(tester);
+      final api = WalletApi(ledgerSize: 0)
+        ..balance = {'withdrawable_balance': 0, 'wallet_balance': 6000};
+      await tester.pumpWidget(earningsApp(api));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Retirer mes gains'), findsNothing);
+      expect(
+        find.textContaining('Aucun gain à retirer pour le moment'),
+        findsOneWidget,
+      );
+      // Recharger reste possible.
+      expect(find.text('Recharger mon portefeuille'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'solde positif : bouton Retirer, revenus et portefeuille séparés',
+    (tester) async {
+      usePhoneScreen(tester);
+      final api = WalletApi(ledgerSize: 0);
+      await tester.pumpWidget(earningsApp(api));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Retirer mes gains'), findsOneWidget);
+      expect(find.textContaining('Revenus ce mois-ci'), findsOneWidget);
+      expect(
+        find.textContaining('Portefeuille (recharges comprises)'),
+        findsOneWidget,
+      );
+    },
+  );
 }

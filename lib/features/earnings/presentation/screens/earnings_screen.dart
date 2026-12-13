@@ -23,7 +23,6 @@ class EarningsScreen extends ConsumerStatefulWidget {
 }
 
 class _EarningsScreenState extends ConsumerState<EarningsScreen> {
-  bool _showTip = false;
   bool _allPayouts = false;
 
   @override
@@ -64,40 +63,45 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 116),
               children: [
-                Text(
-                  'Portefeuille',
-                  style: AppTextStyles.title.copyWith(
-                    color: AppColors.text1,
-                    fontSize: 22,
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Gains',
+                    style: AppTextStyles.screenTitle.copyWith(
+                      color: AppColors.text1,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.x4),
                 ...dashboardState.when(
                   data: (dashboard) => [
-                    _BalanceCards(
-                      dashboard: dashboard,
-                      currency: currency,
-                      onInfoTap: () => setState(() => _showTip = !_showTip),
-                    ),
-                    if (_showTip) ...[
-                      const SizedBox(height: 10),
-                      GnCard(
-                        radius: AppRadii.md,
+                    _BalanceBlock(dashboard: dashboard, currency: currency),
+                    const SizedBox(height: AppSpacing.x4),
+                    if (dashboard.withdrawableBalance > 0)
+                      GnButton(
+                        label: 'Retirer mes gains',
+                        onPressed: () => context.push('/payout'),
+                      )
+                    else
+                      Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 13,
-                          vertical: 11,
+                          vertical: AppSpacing.x2,
                         ),
                         child: Text(
-                          'Le solde retirable ne compte que vos gains de ventes. '
-                          'Il peut être inférieur au portefeuille si vous avez '
-                          'rechargé votre compte pour acheter des vidéos.',
-                          style: AppTextStyles.caption.copyWith(
+                          'Aucun gain à retirer pour le moment. '
+                          'Vos gains de ventes apparaîtront ici.',
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.body.copyWith(
                             color: AppColors.text2,
-                            height: 16 / 11,
                           ),
                         ),
                       ),
-                    ],
+                    const SizedBox(height: AppSpacing.x2),
+                    GnButton(
+                      label: 'Recharger mon portefeuille',
+                      variant: GnButtonVariant.ghost,
+                      onPressed: () => showTopupSheet(context),
+                    ),
                   ],
                   loading: () => const [GnLoadingState(topPadding: 40)],
                   error: (error, _) => [
@@ -108,31 +112,10 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: GnButton(
-                        label: 'Retirer mes gains',
-                        onPressed: () => context.push('/payout'),
-                      ),
-                    ),
-                    const SizedBox(width: 11),
-                    GnButton(
-                      label: 'Recharger',
-                      variant: GnButtonVariant.ghost,
-                      expand: false,
-                      onPressed: () => showTopupSheet(context),
-                    ),
-                  ],
-                ),
                 const SizedBox(height: 24),
                 Text(
                   'Mes retraits',
-                  style: AppTextStyles.heading.copyWith(
-                    color: AppColors.text1,
-                    fontSize: 15,
-                  ),
+                  style: AppTextStyles.heading.copyWith(color: AppColors.text1),
                 ),
                 const SizedBox(height: 4),
                 ...payoutsState.when(
@@ -149,10 +132,7 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                 const SizedBox(height: 24),
                 Text(
                   'Historique',
-                  style: AppTextStyles.heading.copyWith(
-                    color: AppColors.text1,
-                    fontSize: 15,
-                  ),
+                  style: AppTextStyles.heading.copyWith(color: AppColors.text1),
                 ),
                 const SizedBox(height: 4),
                 ...ledgerState.when(
@@ -163,8 +143,8 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                             child: Text(
                               'Aucune transaction pour le moment.',
                               textAlign: TextAlign.center,
-                              style: AppTextStyles.caption.copyWith(
-                                color: AppColors.text3,
+                              style: AppTextStyles.body.copyWith(
+                                color: AppColors.text2,
                               ),
                             ),
                           ),
@@ -214,7 +194,7 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
           child: Text(
             'Aucun retrait pour le moment.',
             textAlign: TextAlign.center,
-            style: AppTextStyles.caption.copyWith(color: AppColors.text3),
+            style: AppTextStyles.body.copyWith(color: AppColors.text2),
           ),
         ),
       ];
@@ -248,130 +228,106 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
 
 const _payoutPreview = 5;
 
-class _BalanceCards extends StatelessWidget {
-  const _BalanceCards({
-    required this.dashboard,
-    required this.currency,
-    required this.onInfoTap,
-  });
+/// Gains : le montant retirable domine ; le revenu du mois et le solde du
+/// portefeuille (qui comprend aussi les recharges) sont distingués par leur
+/// libellé, jamais mélangés.
+class _BalanceBlock extends StatelessWidget {
+  const _BalanceBlock({required this.dashboard, required this.currency});
 
   final CreatorDashboard dashboard;
   final String currency;
-  final VoidCallback onInfoTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: GnCard(
-            child: _BalanceCardContent(
-              label: 'PORTEFEUILLE',
-              value: formatMoney(dashboard.walletBalance, withCurrency: false),
-              caption: '$currency · tout confondu',
-              valueColor: AppColors.text1,
-            ),
+    return GnCard(
+      radius: AppRadii.r18,
+      padding: const EdgeInsets.all(AppSpacing.x5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Solde disponible',
+            style: AppTextStyles.label.copyWith(color: AppColors.text2),
           ),
-        ),
-        const SizedBox(width: 11),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.surface1,
-              borderRadius: BorderRadius.circular(AppRadii.lg),
-              border: Border.all(color: AppColors.accent500),
-            ),
-            child: _BalanceCardContent(
-              label: 'RETIRABLE',
-              value: formatMoney(
-                dashboard.withdrawableBalance,
-                withCurrency: false,
-              ),
-              caption: '$currency · gains nets',
-              labelColor: AppColors.text2,
-              captionColor: AppColors.text3,
-              valueColor: AppColors.accent300,
-              trailing: InkWell(
-                onTap: onInfoTap,
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-                child: const Padding(
-                  padding: EdgeInsets.all(2),
-                  child: GnLineIcon(
-                    GnLineIconData.info,
-                    color: AppColors.text2,
-                    size: 13,
+          const SizedBox(height: AppSpacing.x2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  formatMoney(
+                    dashboard.withdrawableBalance,
+                    withCurrency: false,
+                  ),
+                  style: AppTextStyles.displayLg.copyWith(
+                    color: AppColors.text1,
+                    fontSize: 36,
                   ),
                 ),
-              ),
+                const SizedBox(width: AppSpacing.x2),
+                Text(
+                  currency,
+                  style: AppTextStyles.heading.copyWith(color: AppColors.text2),
+                ),
+              ],
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: AppSpacing.x1),
+          Text(
+            'Gains de vos ventes, que vous pouvez retirer.',
+            style: AppTextStyles.bodySm.copyWith(color: AppColors.text2),
+          ),
+          const SizedBox(height: AppSpacing.x4),
+          const Divider(),
+          const SizedBox(height: AppSpacing.x3),
+          _BalanceLine(
+            label: 'Revenus ce mois-ci',
+            value:
+                '+${formatMoney(dashboard.analytics.revenueThisMonth, currency: currency)}',
+            valueColor: AppColors.success,
+          ),
+          const SizedBox(height: AppSpacing.x2),
+          _BalanceLine(
+            label: 'Portefeuille (recharges comprises)',
+            value: formatMoney(dashboard.walletBalance, currency: currency),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _BalanceCardContent extends StatelessWidget {
-  const _BalanceCardContent({
+class _BalanceLine extends StatelessWidget {
+  const _BalanceLine({
     required this.label,
     required this.value,
-    required this.caption,
-    required this.valueColor,
-    this.labelColor = AppColors.text3,
-    this.captionColor = AppColors.text3,
-    this.trailing,
+    this.valueColor = AppColors.text1,
   });
 
   final String label;
   final String value;
-  final String caption;
   final Color valueColor;
-  final Color labelColor;
-  final Color captionColor;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.micro.copyWith(
-                  color: labelColor,
-                  letterSpacing: 0.4,
-                ),
-              ),
-            ),
-            if (trailing != null) trailing!,
-          ],
-        ),
-        const SizedBox(height: 8),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
+        Expanded(
           child: Text(
-            value,
-            style: AppTextStyles.displayMd.copyWith(
-              color: valueColor,
-              fontSize: 20,
-            ),
+            label,
+            style: AppTextStyles.bodySm.copyWith(color: AppColors.text2),
           ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(width: AppSpacing.x3),
         Text(
-          caption,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.micro.copyWith(
-            color: captionColor,
-            fontSize: 10.5,
+          value,
+          style: AppTextStyles.label.copyWith(
+            color: valueColor,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],
@@ -436,9 +392,8 @@ class _LedgerTile extends StatelessWidget {
                         : formatDayTime(entry.createdAt!),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.caption.copyWith(
-                      color: AppColors.text3,
-                      fontSize: 11,
+                    style: AppTextStyles.bodySm.copyWith(
+                      color: AppColors.text2,
                     ),
                   ),
                 ],
@@ -449,7 +404,7 @@ class _LedgerTile extends StatelessWidget {
               formatSignedAmount(entry.amount),
               style: AppTextStyles.display(
                 color: colors.foreground,
-                size: 13,
+                size: 14,
                 weight: FontWeight.w700,
               ),
             ),
@@ -466,15 +421,15 @@ class _LedgerTile extends StatelessWidget {
         foreground: AppColors.success,
       ),
       WalletLedgerKind.payout => const _LedgerColors(
-        background: AppColors.accentTint18,
-        foreground: AppColors.accent500,
+        background: AppColors.surfaceNeutral,
+        foreground: AppColors.text1,
       ),
       WalletLedgerKind.topup => const _LedgerColors(
         background: AppColors.infoBg,
         foreground: AppColors.info,
       ),
       WalletLedgerKind.purchase => const _LedgerColors(
-        background: Color(0xFF22222A),
+        background: AppColors.surfaceNeutral,
         foreground: AppColors.text2,
       ),
       WalletLedgerKind.refund => const _LedgerColors(
@@ -482,7 +437,7 @@ class _LedgerTile extends StatelessWidget {
         foreground: AppColors.warning,
       ),
       WalletLedgerKind.neutral => const _LedgerColors(
-        background: Color(0xFF22222A),
+        background: AppColors.surfaceNeutral,
         foreground: AppColors.text2,
       ),
     };
@@ -519,7 +474,7 @@ class _LoadMore extends StatelessWidget {
               child: Text(
                 friendlyErrorMessage(error!),
                 textAlign: TextAlign.center,
-                style: AppTextStyles.caption.copyWith(color: AppColors.danger),
+                style: AppTextStyles.bodySm.copyWith(color: AppColors.danger),
               ),
             ),
           if (loading)
@@ -595,9 +550,8 @@ class _PayoutTile extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     formatDayTime(payout.createdAt),
-                    style: AppTextStyles.caption.copyWith(
-                      color: AppColors.text3,
-                      fontSize: 11,
+                    style: AppTextStyles.bodySm.copyWith(
+                      color: AppColors.text2,
                     ),
                   ),
                 ],
@@ -611,7 +565,7 @@ class _PayoutTile extends StatelessWidget {
                   formatMoney(payout.amount, currency: currency),
                   style: AppTextStyles.display(
                     color: AppColors.text1,
-                    size: 13,
+                    size: 14,
                     weight: FontWeight.w700,
                   ),
                 ),
