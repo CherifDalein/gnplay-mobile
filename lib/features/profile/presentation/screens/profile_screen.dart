@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/locale/countries.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/design_system/gn_design_system.dart';
@@ -88,14 +89,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 116),
             children: [
-              Text(
-                'Profil',
-                style: AppTextStyles.title.copyWith(
-                  color: AppColors.text1,
-                  fontSize: 22,
+              Semantics(
+                header: true,
+                child: Text(
+                  'Profil',
+                  style: AppTextStyles.screenTitle.copyWith(
+                    color: AppColors.text1,
+                  ),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpacing.x5),
               Row(
                 children: [
                   _Avatar(
@@ -103,145 +106,130 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     isUploading: _uploadingAvatar,
                     onTap: () => _pickAvatar(user),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: AppSpacing.x4),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           user.fullName,
-                          style: AppTextStyles.heading.copyWith(
+                          style: AppTextStyles.title.copyWith(
                             color: AppColors.text1,
-                            fontSize: 17,
                           ),
                         ),
                         if ((user.pageName ?? '').isNotEmpty) ...[
-                          const SizedBox(height: 3),
+                          const SizedBox(height: AppSpacing.x1),
                           Text(
                             '@${user.pageName}',
-                            style: AppTextStyles.caption.copyWith(
+                            style: AppTextStyles.body.copyWith(
                               color: AppColors.accent500,
-                              fontSize: 12.5,
                             ),
                           ),
                         ],
                         if ((user.bio ?? '').isNotEmpty) ...[
-                          const SizedBox(height: 6),
+                          const SizedBox(height: AppSpacing.x2),
                           Text(
                             user.bio!,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.caption.copyWith(
-                              color: AppColors.text3,
-                              fontSize: 11.5,
+                            style: AppTextStyles.bodySm.copyWith(
+                              color: AppColors.text2,
                             ),
                           ),
                         ],
                       ],
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => _openEditSheet(context, user),
-                    tooltip: 'Modifier le profil',
-                    icon: const GnLineIcon(GnLineIconData.edit, size: 19),
-                  ),
                 ],
               ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: GnCard(
-                      radius: 14,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            analytics == null
-                                ? '—'
-                                : '${analytics.totalFollowers}',
-                            style: AppTextStyles.displayMd.copyWith(
-                              color: AppColors.text1,
-                              fontSize: 20,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Abonnés',
-                            style: AppTextStyles.caption.copyWith(
-                              color: AppColors.text3,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: GnCard(
-                      radius: 14,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            analytics == null
-                                ? '—'
-                                : '${analytics.totalVideos}',
-                            style: AppTextStyles.displayMd.copyWith(
-                              color: AppColors.text1,
-                              fontSize: 20,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Vidéos publiées',
-                            style: AppTextStyles.caption.copyWith(
-                              color: AppColors.text3,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              GnCard(
-                padding: EdgeInsets.zero,
-                child: Column(
+              const SizedBox(height: AppSpacing.x5),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _NavRow(
-                      label: 'Appareils connectés',
-                      onTap: () => context.push('/devices'),
+                    _ProfileStat(
+                      value: analytics == null
+                          ? '—'
+                          : '${analytics.totalFollowers}',
+                      label: 'Abonnés',
                     ),
-                    const Divider(height: 1, color: AppColors.border2),
-                    _NavRow(
-                      label: 'Notifications',
-                      badge: unreadCount > 0 ? '$unreadCount' : null,
-                      onTap: () => context.push('/notifications'),
+                    const VerticalDivider(
+                      width: 1,
+                      thickness: 1,
+                      color: AppColors.border1,
                     ),
-                    const Divider(height: 1, color: AppColors.border2),
-                    _NavRow(
-                      label: 'Réglages & sécurité',
-                      onTap: () => context.push('/settings'),
-                    ),
-                    const Divider(height: 1, color: AppColors.border2),
-                    _NavRow(
-                      label: 'Statistiques de la chaîne',
-                      onTap: () => context.go('/home'),
+                    _ProfileStat(
+                      value: analytics == null
+                          ? '—'
+                          : '${analytics.totalVideos}',
+                      label: 'Vidéos',
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.x6),
+              const GnSectionLabel('Mon compte'),
+              const SizedBox(height: AppSpacing.x2),
+              GnCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    GnNavRow(
+                      icon: GnLineIconData.user,
+                      label: 'Informations personnelles',
+                      onTap: () => _openEditSheet(context, user),
+                    ),
+                    const Divider(),
+                    GnNavRow(
+                      icon: GnLineIconData.globe,
+                      label: 'Pays et langue',
+                      value: _countryAndLanguage(user),
+                    ),
+                    const Divider(),
+                    GnNavRow(
+                      icon: GnLineIconData.device,
+                      label: 'Appareils connectés',
+                      onTap: () => context.push('/devices'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.x6),
+              const GnSectionLabel('Paramètres'),
+              const SizedBox(height: AppSpacing.x2),
+              GnCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    GnNavRow(
+                      icon: GnLineIconData.bell,
+                      label: 'Notifications',
+                      badge: unreadCount > 0 ? '$unreadCount' : null,
+                      onTap: () => context.push('/notifications'),
+                    ),
+                    const Divider(),
+                    GnNavRow(
+                      icon: GnLineIconData.lock,
+                      label: 'Réglages et sécurité',
+                      onTap: () => context.push('/settings'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.x6),
               _logoutButton(),
             ],
           ),
         ),
       ),
     );
+  }
+
+  /// « Guinée · Français » : le pays vient de l'indicatif du numéro (il n'est
+  /// pas forcément le pays de résidence) ; l'app n'existe qu'en français.
+  String _countryAndLanguage(UserRead user) {
+    final country = countryOfE164(user.phoneNumber);
+    return country == null ? 'Français' : '${country.name} · Français';
   }
 
   Widget _logoutButton() {
@@ -410,54 +398,29 @@ class _Avatar extends StatelessWidget {
   }
 }
 
-class _NavRow extends StatelessWidget {
-  const _NavRow({required this.label, required this.onTap, this.badge});
+class _ProfileStat extends StatelessWidget {
+  const _ProfileStat({required this.value, required this.label});
 
+  final String value;
   final String label;
-  final VoidCallback onTap;
-  final String? badge;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-        child: Row(
+    return Expanded(
+      child: Semantics(
+        container: true,
+        label: '$label : $value',
+        excludeSemantics: true,
+        child: Column(
           children: [
-            Expanded(
-              child: Text(
-                label,
-                style: AppTextStyles.body.copyWith(
-                  color: AppColors.text1,
-                  fontSize: 13.5,
-                ),
-              ),
+            Text(
+              value,
+              style: AppTextStyles.statValue.copyWith(color: AppColors.text1),
             ),
-            if (badge != null) ...[
-              Container(
-                constraints: const BoxConstraints(minWidth: 20),
-                height: 20,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.accent500,
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                ),
-                child: Text(
-                  badge!,
-                  style: AppTextStyles.micro.copyWith(
-                    color: AppColors.textInverse,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 9),
-            ],
-            const GnLineIcon(
-              GnLineIconData.chevronRight,
-              color: AppColors.text4,
-              size: 18,
+            const SizedBox(height: AppSpacing.x1),
+            Text(
+              label,
+              style: AppTextStyles.bodySm.copyWith(color: AppColors.text2),
             ),
           ],
         ),

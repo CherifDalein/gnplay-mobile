@@ -77,6 +77,7 @@ enum GnLineIconData {
   star,
   heart,
   coins,
+  globe,
 }
 
 /// Tracés SVG (viewBox 24x24) des icônes qui ne sont pas dessinées à la main.
@@ -124,6 +125,8 @@ const Map<GnLineIconData, String> _svgPaths = {
   GnLineIconData.exclamation: 'M12 5.5v9M12 18.5h.01',
   GnLineIconData.wifiOff:
       'M3 3l18 18M3.5 9.2A13 13 0 0 1 8.4 6.3M13.8 6A13 13 0 0 1 20.5 9.2M6.8 13A8 8 0 0 1 10 11M14 11.2A8 8 0 0 1 17.2 13M12 18.5h.01',
+  GnLineIconData.globe:
+      'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.5 12h17M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9M12 3C9.5 5.5 8.2 8.5 8.2 12s1.3 6.5 3.8 9',
   GnLineIconData.lock:
       'M7 10.5V8a5 5 0 0 1 10 0v2.5M6 10.5h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM12 14.5v2.5',
   GnLineIconData.logout:

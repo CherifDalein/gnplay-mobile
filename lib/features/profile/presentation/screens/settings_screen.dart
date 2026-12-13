@@ -23,7 +23,7 @@ class SettingsScreen extends ConsumerWidget {
           child: Column(
             children: [
               GnScreenHeader(
-                title: 'Réglages & sécurité',
+                title: 'Réglages et sécurité',
                 padding: const EdgeInsets.fromLTRB(12, 10, 20, 0),
                 onBack: () => _goBack(context),
               ),
@@ -31,19 +31,19 @@ class SettingsScreen extends ConsumerWidget {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 116),
                   children: [
-                    const _SectionLabel('APPAREILS ET NOTIFICATIONS'),
+                    const GnSectionLabel('APPAREILS ET NOTIFICATIONS'),
                     const SizedBox(height: 9),
                     GnCard(
                       padding: EdgeInsets.zero,
                       child: Column(
                         children: [
-                          _Row(
+                          GnNavRow(
                             icon: GnLineIconData.device,
                             label: 'Appareils connectés',
                             onTap: () => context.push('/devices'),
                           ),
                           const Divider(height: 1, color: AppColors.border2),
-                          _Row(
+                          GnNavRow(
                             icon: GnLineIconData.bell,
                             label: 'Notifications',
                             onTap: () => context.push('/notifications'),
@@ -52,13 +52,13 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    const _SectionLabel('SÉCURITÉ'),
+                    const GnSectionLabel('SÉCURITÉ'),
                     const SizedBox(height: 9),
                     GnCard(
                       padding: EdgeInsets.zero,
                       child: Column(
                         children: [
-                          _Row(
+                          GnNavRow(
                             icon: GnLineIconData.lock,
                             label: 'Changer le mot de passe',
                             onTap: isBusy
@@ -66,7 +66,7 @@ class SettingsScreen extends ConsumerWidget {
                                 : () => context.push('/forgot-password'),
                           ),
                           const Divider(height: 1, color: AppColors.border2),
-                          _Row(
+                          GnNavRow(
                             icon: GnLineIconData.logout,
                             label: 'Se déconnecter de cet appareil',
                             onTap: isBusy
@@ -74,7 +74,7 @@ class SettingsScreen extends ConsumerWidget {
                                 : () => _logoutThisDevice(context, ref),
                           ),
                           const Divider(height: 1, color: AppColors.border2),
-                          _Row(
+                          GnNavRow(
                             icon: GnLineIconData.shield,
                             label: 'Se déconnecter de tous les appareils',
                             danger: true,
@@ -86,13 +86,13 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    const _SectionLabel('À PROPOS'),
+                    const GnSectionLabel('À PROPOS'),
                     const SizedBox(height: 9),
                     GnCard(
                       child: Text(
                         '${AppInfo.name} · version ${AppInfo.version}',
-                        style: AppTextStyles.caption.copyWith(
-                          color: AppColors.text3,
+                        style: AppTextStyles.body.copyWith(
+                          color: AppColors.text2,
                         ),
                       ),
                     ),
@@ -141,64 +141,5 @@ class SettingsScreen extends ConsumerWidget {
     } else {
       context.go('/profile');
     }
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: AppTextStyles.micro.copyWith(
-        color: AppColors.text3,
-        letterSpacing: 1.2,
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.danger = false,
-  });
-
-  final GnLineIconData icon;
-  final String label;
-  final VoidCallback? onTap;
-  final bool danger;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = danger ? AppColors.danger : AppColors.text1;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-        child: Row(
-          children: [
-            GnLineIcon(icon, size: 18, color: danger ? color : AppColors.text2),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                label,
-                style: AppTextStyles.body.copyWith(color: color),
-              ),
-            ),
-            const GnLineIcon(
-              GnLineIconData.chevronRight,
-              size: 18,
-              color: AppColors.text4,
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

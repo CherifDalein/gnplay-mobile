@@ -418,4 +418,15 @@ void main() {
       );
     },
   );
+
+  testWidgets('Recharger reste accessible si les soldes ne se chargent pas', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    final api = WalletApi(ledgerSize: 0)..failAnalytics = 1;
+    await tester.pumpWidget(earningsApp(api));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Recharger mon portefeuille'), findsOneWidget);
+  });
 }

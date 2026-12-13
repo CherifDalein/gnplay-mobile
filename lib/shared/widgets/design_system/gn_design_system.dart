@@ -10,6 +10,7 @@ export 'gn_empty_view.dart';
 export 'gn_error_view.dart';
 export 'gn_line_icon.dart';
 export 'gn_loading_view.dart';
+export 'gn_nav_row.dart';
 export 'gn_numeric_keypad.dart';
 export 'gn_screen_header.dart';
 export 'gn_search_field.dart';

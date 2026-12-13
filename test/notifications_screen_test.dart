@@ -276,6 +276,8 @@ void main() {
         400,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text('Voir plus'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Voir plus'));
       await tester.pumpAndSettle();
       expect(listCalls.last.queryParameters['limit'], '200');
