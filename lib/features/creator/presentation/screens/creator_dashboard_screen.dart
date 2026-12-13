@@ -276,14 +276,14 @@ class _DashboardContent extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.x5),
+        const SizedBox(height: AppSpacing.x6),
         DashboardBalanceCard(
           withdrawableBalance: dashboard.withdrawableBalance,
           revenueThisMonth: dashboard.analytics.revenueThisMonth,
           currency: currency,
           onWithdraw: () => context.push('/payout'),
         ),
-        const SizedBox(height: AppSpacing.x4),
+        const SizedBox(height: AppSpacing.x5),
         // Action principale de l'écran : publier.
         GnButton(
           label: 'Publier une vidéo',

@@ -4,10 +4,11 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/utils/gn_formatters.dart';
 import '../../../../shared/widgets/design_system/gn_design_system.dart';
 
-/// Bloc « Solde disponible » de l'accueil : le montant retirable domine,
-/// suivi du revenu du mois. Le bouton de retrait n'apparaît que s'il y a
-/// quelque chose à retirer. Le solde du portefeuille (recharges) reste dans
-/// l'onglet Gains : il ne se confond pas avec les gains.
+/// Bloc « Solde disponible » de l'accueil, sans carte : un libellé discret,
+/// le montant en typographie dominante, puis le gain du mois et l'accès au
+/// retrait sur une même ligne. Le retrait n'apparaît que s'il y a quelque
+/// chose à retirer. Le solde du portefeuille (recharges) reste dans l'onglet
+/// Gains : il ne se confond pas avec les gains.
 class DashboardBalanceCard extends StatelessWidget {
   const DashboardBalanceCard({
     super.key,
@@ -24,66 +25,100 @@ class DashboardBalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GnCard(
-      radius: AppRadii.r18,
-      padding: const EdgeInsets.all(AppSpacing.x5),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Solde disponible',
-            style: AppTextStyles.label.copyWith(color: AppColors.text2),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Solde disponible',
+          style: AppTextStyles.label.copyWith(
+            color: AppColors.text2,
+            letterSpacing: 0.2,
           ),
-          const SizedBox(height: AppSpacing.x2),
-          // Un gros montant rétrécit plutôt que de passer à la ligne.
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  formatMoney(withdrawableBalance, withCurrency: false),
-                  style: AppTextStyles.displayLg.copyWith(
-                    color: AppColors.text1,
-                    fontSize: 36,
-                  ),
+        ),
+        const SizedBox(height: AppSpacing.x1),
+        // Un gros montant rétrécit plutôt que de passer à la ligne.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                formatMoney(withdrawableBalance, withCurrency: false),
+                style: AppTextStyles.displayLg.copyWith(
+                  color: AppColors.text1,
+                  fontSize: 52,
+                  height: 1.05,
                 ),
-                const SizedBox(width: AppSpacing.x2),
-                Text(
-                  currency,
-                  style: AppTextStyles.heading.copyWith(color: AppColors.text2),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: AppSpacing.x2),
+              Text(
+                currency,
+                style: AppTextStyles.title.copyWith(color: AppColors.text2),
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.x2),
-          Text.rich(
-            TextSpan(
-              style: AppTextStyles.bodySm.copyWith(color: AppColors.text2),
-              children: [
-                const TextSpan(text: 'Ce mois-ci : '),
+        ),
+        const SizedBox(height: AppSpacing.x1),
+        // `Wrap` : avec une grande police ou un long montant, le lien de
+        // retrait passe sous le gain du mois au lieu de déborder.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.x1),
+              child: Text.rich(
                 TextSpan(
-                  text: '+${formatMoney(revenueThisMonth, currency: currency)}',
-                  style: const TextStyle(
-                    color: AppColors.success,
+                  style: AppTextStyles.bodySm.copyWith(color: AppColors.text2),
+                  children: [
+                    const TextSpan(text: 'Ce mois-ci : '),
+                    TextSpan(
+                      text:
+                          '+${formatMoney(revenueThisMonth, currency: currency)}',
+                      style: const TextStyle(
+                        color: AppColors.success,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (withdrawableBalance > 0)
+              TextButton(
+                onPressed: onWithdraw,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.accent500,
+                  textStyle: AppTextStyles.label.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
+                  minimumSize: const Size(44, 44),
+                  padding: const EdgeInsets.only(left: AppSpacing.x3),
                 ),
-              ],
-            ),
-          ),
-          if (withdrawableBalance > 0) ...[
-            const SizedBox(height: AppSpacing.x4),
-            GnButton(
-              label: 'Retirer mes gains',
-              variant: GnButtonVariant.secondary,
-              onPressed: onWithdraw,
-            ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Retirer mes gains',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    SizedBox(width: 2),
+                    GnLineIcon(
+                      GnLineIconData.chevronRight,
+                      size: 16,
+                      color: AppColors.accent500,
+                    ),
+                  ],
+                ),
+              ),
           ],
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

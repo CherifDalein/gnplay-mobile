@@ -6,8 +6,9 @@ import '../../../../shared/widgets/design_system/gn_design_system.dart';
 import '../../domain/top_video.dart';
 import 'creator_content_widgets.dart';
 
-/// Section « Vos vidéos les plus vues » : titre, lien « Tout voir » et une
-/// ligne par vidéo (liste simple, sans carte). Sans vidéo, un état vide.
+/// Section « Vos vidéos les plus vues » : titre, lien « Tout voir », la
+/// première vidéo en grand (miniature pleine largeur) puis les suivantes en
+/// liste. Pas de carte. Sans vidéo, un état vide.
 class DashboardTopVideos extends StatelessWidget {
   const DashboardTopVideos({
     super.key,
@@ -65,9 +66,16 @@ class DashboardTopVideos extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        for (final video in videos.take(maxVideos))
+        const SizedBox(height: AppSpacing.x2),
+        _FeaturedVideo(
+          video: videos.first,
+          currency: currency,
+          onTap: () => onOpenVideo(videos.first),
+        ),
+        const SizedBox(height: AppSpacing.x3),
+        for (final (index, video) in videos.take(maxVideos).indexed.skip(1))
           _TopVideoTile(
+            rank: index + 1,
             video: video,
             currency: currency,
             onTap: () => onOpenVideo(video),
@@ -77,8 +85,12 @@ class DashboardTopVideos extends StatelessWidget {
   }
 }
 
-class _TopVideoTile extends StatelessWidget {
-  const _TopVideoTile({
+String _viewsLabel(int count) =>
+    '${formatGrouped(count)} ${count > 1 ? 'vues' : 'vue'}';
+
+/// La vidéo la plus vue : miniature pleine largeur, titre lisible, chiffres.
+class _FeaturedVideo extends StatelessWidget {
+  const _FeaturedVideo({
     required this.video,
     required this.currency,
     required this.onTap,
@@ -90,9 +102,67 @@ class _TopVideoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final views =
-        '${formatGrouped(video.viewCount)} '
-        '${video.viewCount > 1 ? 'vues' : 'vue'}';
+    final views = _viewsLabel(video.viewCount);
+    final revenue = formatMoney(video.revenue, currency: currency);
+
+    return Semantics(
+      button: true,
+      label: '${video.title}, $views, $revenue',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: GnVideoThumbnail(url: video.thumbnailUrl),
+            ),
+            const SizedBox(height: AppSpacing.x3),
+            Text(
+              video.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.heading.copyWith(color: AppColors.text1),
+            ),
+            const SizedBox(height: AppSpacing.x1),
+            Text.rich(
+              TextSpan(
+                style: AppTextStyles.bodySm.copyWith(color: AppColors.text2),
+                children: [
+                  TextSpan(text: '$views · '),
+                  TextSpan(
+                    text: revenue,
+                    style: const TextStyle(color: AppColors.accent300),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TopVideoTile extends StatelessWidget {
+  const _TopVideoTile({
+    required this.rank,
+    required this.video,
+    required this.currency,
+    required this.onTap,
+  });
+
+  final int rank;
+  final TopVideo video;
+  final String currency;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final views = _viewsLabel(video.viewCount);
     final revenue = formatMoney(video.revenue, currency: currency);
 
     return Semantics(
@@ -107,8 +177,16 @@ class _TopVideoTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.x2),
           child: Row(
             children: [
-              // Repli rayé si la miniature manque ou ne se charge pas.
-              GnVideoThumbnail(url: video.thumbnailUrl, width: 84, height: 54),
+              SizedBox(
+                width: 20,
+                child: Text(
+                  '$rank',
+                  style: AppTextStyles.label.copyWith(color: AppColors.text3),
+                ),
+              ),
+              // Repli (icône de lecture) si la miniature manque ou ne se
+              // charge pas.
+              GnVideoThumbnail(url: video.thumbnailUrl, width: 104, height: 62),
               const SizedBox(width: AppSpacing.x3),
               Expanded(
                 child: Column(
