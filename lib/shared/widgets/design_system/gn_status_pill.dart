@@ -37,13 +37,18 @@ class GnStatusPill extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 5),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.micro.copyWith(
-                color: colors.foreground,
-                fontWeight: FontWeight.w600,
+            // Souple : avec une police agrandie le libellé est tronqué au lieu
+            // de déborder.
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.micro.copyWith(
+                  color: colors.foreground,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
