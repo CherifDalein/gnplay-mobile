@@ -3,104 +3,11 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/locale/countries.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/country_picker.dart';
 import '../../../../shared/widgets/design_system/gn_design_system.dart';
 import 'auth_text_field.dart';
 
-/// Ouvre la feuille de choix du pays ; renvoie null si elle est fermée sans
-/// choix.
-Future<AppCountry?> showCountryPicker(
-  BuildContext context, {
-  required AppCountry selected,
-}) {
-  return showModalBottomSheet<AppCountry>(
-    context: context,
-    useSafeArea: true,
-    builder: (sheetContext) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                'Choisir le pays',
-                style: AppTextStyles.sheetTitle.copyWith(
-                  color: AppColors.text1,
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            for (final country in supportedCountries)
-              _CountryRow(
-                country: country,
-                selected: country == selected,
-                onTap: () => Navigator.of(sheetContext).pop(country),
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-class _CountryRow extends StatelessWidget {
-  const _CountryRow({
-    required this.country,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final AppCountry country;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '${country.name}, indicatif ${country.dialPrefix}',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  country.name,
-                  style: AppTextStyles.body.copyWith(color: AppColors.text1),
-                ),
-              ),
-              Text(
-                '${country.dialPrefix} · ${country.currency}',
-                style: AppTextStyles.caption.copyWith(color: AppColors.text3),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 20,
-                child: selected
-                    ? const GnLineIcon(
-                        GnLineIconData.check,
-                        size: 18,
-                        color: AppColors.accent500,
-                      )
-                    : null,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Sélecteur de pays en lecture « Pays : Guinée (GNF) ⌄ » (inscription).
+/// Sélecteur de pays « 🇬🇳 Guinée (+224) ⌄ » (inscription).
 class CountrySelectField extends StatelessWidget {
   const CountrySelectField({
     super.key,
@@ -123,7 +30,7 @@ class CountrySelectField extends StatelessWidget {
     }
 
     return AuthFieldLabel(
-      label: 'Pays',
+      label: 'Pays de votre numéro',
       child: Semantics(
         button: true,
         label: 'Pays : ${country.name}. Changer de pays',
@@ -144,7 +51,7 @@ class CountrySelectField extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '${country.name} (${country.currency})',
+                    '${country.flag}  ${country.name} (${country.dialPrefix})',
                     style: AppTextStyles.body.copyWith(color: AppColors.text1),
                   ),
                 ),

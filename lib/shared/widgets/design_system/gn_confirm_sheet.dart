@@ -4,7 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import 'gn_button.dart';
 
 /// Contenu du bottom sheet de confirmation de la maquette : titre Manrope 700 18,
-/// texte 12.5 `text2`, deux boutons de 48 px (« Annuler » en contour, action
+/// texte `text2`, deux boutons de 48 px (« Annuler » en surface, action
 /// principale pleine ; rouge si [destructive]).
 ///
 /// Ne gère pas la navigation : [onConfirm] / [onCancel] sont appelés au

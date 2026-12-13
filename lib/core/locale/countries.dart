@@ -26,6 +26,35 @@ class AppCountry {
 
   String get dialPrefix => '+$dialCode';
 
+  /// Drapeau en emoji, calculé depuis le code ISO. Il ne sert qu'à repérer
+  /// vite : le nom du pays est toujours affiché à côté.
+  String get flag => String.fromCharCodes(
+    iso2.toUpperCase().codeUnits.map((c) => 0x1F1E6 + c - 0x41),
+  );
+
+  /// Vrai si [query] correspond au nom (sans accents ni casse) ou à
+  /// l'indicatif (« 224 », « +224 », « 00224 »).
+  bool matches(String query) {
+    final q = query.trim();
+    if (q.isEmpty) return true;
+    final digits = q.replaceFirst(RegExp(r'^(\+|00)'), '');
+    if (RegExp(r'^\d+$').hasMatch(digits)) return dialCode.startsWith(digits);
+    return _fold(name).contains(_fold(q));
+  }
+
+  static String _fold(String text) {
+    const from = 'àâäáãçéèêëíìîïñóòôöõúùûüýÿ';
+    const to = 'aaaaaceeeeiiiinooooouuuuyy';
+    final lower = text.toLowerCase();
+    final out = StringBuffer();
+    for (final rune in lower.runes) {
+      final ch = String.fromCharCode(rune);
+      final i = from.indexOf(ch);
+      out.write(i >= 0 ? to[i] : ch);
+    }
+    return out.toString();
+  }
+
   @override
   bool operator ==(Object other) => other is AppCountry && other.iso2 == iso2;
 

@@ -82,10 +82,7 @@ class AuthHeading extends StatelessWidget {
         if (subtitle != null) ...[
           const SizedBox(height: 6),
           DefaultTextStyle(
-            style: AppTextStyles.label.copyWith(
-              color: AppColors.text3,
-              fontWeight: FontWeight.w400,
-            ),
+            style: AppTextStyles.body.copyWith(color: AppColors.text2),
             child: subtitle!,
           ),
         ],
@@ -125,8 +122,8 @@ class AuthTextLink extends StatelessWidget {
         label,
         textAlign: TextAlign.center,
         style: AppTextStyles.label.copyWith(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w500,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
