@@ -60,4 +60,41 @@ void main() {
     final label = tester.getRect(find.text('Publier'));
     expect(label.bottom, lessThanOrEqualTo(bar.bottom - inset));
   });
+
+  testWidgets('l\'onglet actif affiche l\'icône pleine et un libellé en gras', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: GnBottomNav(
+            currentIndex: 0,
+            onTap: (_) {},
+            items: const [
+              GnBottomNavItem(
+                icon: GnLineIcon(GnLineIconData.home),
+                activeIcon: GnLineIcon(GnLineIconData.home, filled: true),
+                label: 'Accueil',
+              ),
+              GnBottomNavItem(
+                icon: GnLineIcon(GnLineIconData.user),
+                activeIcon: GnLineIcon(GnLineIconData.user, filled: true),
+                label: 'Profil',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final icons = tester.widgetList<GnLineIcon>(find.byType(GnLineIcon));
+    expect(icons.where((i) => i.filled).map((i) => i.icon), [
+      GnLineIconData.home,
+    ]);
+    TextStyle style(String label) =>
+        tester.widget<Text>(find.text(label)).style ??
+        DefaultTextStyle.of(tester.element(find.text(label))).style;
+    expect(style('Accueil').fontWeight, FontWeight.w800);
+    expect(style('Profil').fontWeight, FontWeight.w500);
+  });
 }
