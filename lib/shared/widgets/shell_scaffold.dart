@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../features/videos/presentation/playback_signal.dart';
 import 'design_system/gn_design_system.dart';
 
 class ShellScaffold extends StatelessWidget {
@@ -65,10 +66,14 @@ class ShellScaffold extends StatelessWidget {
       body: navigationShell,
       bottomNavigationBar: GnBottomNav(
         currentIndex: navigationShell.currentIndex,
-        onTap: (index) => navigationShell.goBranch(
-          index,
-          initialLocation: index == navigationShell.currentIndex,
-        ),
+        onTap: (index) {
+          // Aucune lecture ne doit continuer d'un onglet à l'autre.
+          if (index != navigationShell.currentIndex) requestStopPlayback();
+          navigationShell.goBranch(
+            index,
+            initialLocation: index == navigationShell.currentIndex,
+          );
+        },
         items: _tabs,
       ),
     );
