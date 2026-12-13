@@ -13,6 +13,7 @@ import '../../../creator/presentation/providers/creator_content_provider.dart';
 import '../../../creator/presentation/widgets/creator_content_widgets.dart'
     show friendlyErrorMessage;
 import '../../domain/hls_variants.dart';
+import '../playback_signal.dart';
 import '../providers/video_player_factory_provider.dart';
 import '../video_formatters.dart';
 
@@ -316,6 +317,7 @@ class _PlayerViewState extends ConsumerState<_PlayerView>
     super.initState();
     _speed = widget.prefs.speed;
     WidgetsBinding.instance.addObserver(this);
+    stopPlaybackSignal.addListener(_pauseNow);
     _fullscreen = widget.prefs.fullscreen;
     if (_fullscreen) {
       _applyFullscreen(true);
@@ -340,6 +342,7 @@ class _PlayerViewState extends ConsumerState<_PlayerView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    stopPlaybackSignal.removeListener(_pauseNow);
     // Pendant un renouvellement, le nouveau lecteur reprend le plein écran.
     if (_fullscreen && !_handOffFullscreen) {
       _applyFullscreen(false);
@@ -365,6 +368,18 @@ class _PlayerViewState extends ConsumerState<_PlayerView>
       controller.dispose();
     }
     super.dispose();
+  }
+
+  void _pauseNow() => _controller?.pause();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // App en arrière-plan : la lecture s'arrête ; elle ne reprend que sur
+    // demande de l'utilisateur.
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _pauseNow();
+    }
   }
 
   /// Renouvelle la session un peu avant son expiration : au-delà, chaque

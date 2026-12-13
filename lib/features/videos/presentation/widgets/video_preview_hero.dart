@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/design_system/gn_design_system.dart';
 import '../../../creator/domain/video_with_stats.dart';
 import '../../../creator/presentation/widgets/creator_content_widgets.dart';
+import '../playback_signal.dart';
 import '../providers/video_player_factory_provider.dart';
 
 /// Avancement de la création de l'aperçu à la demande.
@@ -57,7 +58,8 @@ class VideoPreviewHero extends ConsumerStatefulWidget {
   ConsumerState<VideoPreviewHero> createState() => _VideoPreviewHeroState();
 }
 
-class _VideoPreviewHeroState extends ConsumerState<VideoPreviewHero> {
+class _VideoPreviewHeroState extends ConsumerState<VideoPreviewHero>
+    with WidgetsBindingObserver {
   VideoPlayerController? _controller;
   bool _started = false;
   bool _initializing = false;
@@ -74,6 +76,8 @@ class _VideoPreviewHeroState extends ConsumerState<VideoPreviewHero> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    stopPlaybackSignal.addListener(_pauseNow);
     if (_hasPreview) _start();
   }
 
@@ -101,9 +105,32 @@ class _VideoPreviewHeroState extends ConsumerState<VideoPreviewHero> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    stopPlaybackSignal.removeListener(_pauseNow);
     _visibility?.removeListener(_onVisibilityChanged);
     _stop(notify: false);
     super.dispose();
+  }
+
+  void _pauseNow() {
+    final controller = _controller;
+    if (controller == null || !_started) return;
+    controller.pause();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // App en arrière-plan : le son et la lecture s'arrêtent. Au retour,
+    // l'aperçu reprend (sauf pause demandée par l'utilisateur).
+    if (state == AppLifecycleState.resumed) {
+      final controller = _controller;
+      if (controller != null && _started && _screenVisible && !_userPaused) {
+        controller.play();
+      }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _pauseNow();
+    }
   }
 
   void _onVisibilityChanged() {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gnplay/features/videos/presentation/playback_signal.dart';
 import 'package:gnplay/features/creator/presentation/providers/creator_content_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gnplay/shared/widgets/design_system/gn_design_system.dart';
@@ -231,6 +232,37 @@ void main() {
     expect(players.created[1].disposed, isTrue);
     expect(preview.value.isPlaying, isTrue);
   });
+
+  testWidgets(
+    'l\'aperçu s\'arrête au changement d\'onglet et en arrière-plan',
+    (tester) async {
+      final players = FakePlayers();
+      final api = readyApi(preview: _previewUrl);
+      await openDetail(tester, api, players: players);
+      final preview = players.created.single;
+      expect(preview.value.isPlaying, isTrue);
+
+      // Changement d'onglet : signal global.
+      requestStopPlayback();
+      await tester.pump();
+      expect(preview.value.isPlaying, isFalse);
+
+      // Retour au premier plan : l'aperçu reprend.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(preview.value.isPlaying, isTrue);
+
+      // Arrière-plan : arrêt.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(preview.value.isPlaying, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    },
+  );
 
   group('aperçu', () {
     testWidgets(
