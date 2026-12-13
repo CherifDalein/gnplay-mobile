@@ -123,7 +123,7 @@ void main() {
       expect(find.text('Cette vidéo n’existe plus'), findsOneWidget);
       await tester.tap(find.text('Retour à mes vidéos'));
       await tester.pumpAndSettle();
-      expect(find.text('Mon contenu'), findsOneWidget);
+      expect(find.text('Mes vidéos'), findsOneWidget);
     });
 
     testWidgets('erreur de chargement puis « Réessayer »', (tester) async {
@@ -856,7 +856,7 @@ void main() {
 
       expect(api.count('DELETE /api/v1/videos/v1'), 1);
       // Retour sur la liste, qui ne contient plus la vidéo.
-      expect(find.text('Mon contenu'), findsOneWidget);
+      expect(find.text('Mes vidéos'), findsOneWidget);
       expect(find.text('Marché Madina'), findsNothing);
       expect(find.text('Vidéo supprimée.'), findsOneWidget);
       await settleToast(tester);

@@ -8,7 +8,7 @@ import '../../../creator/presentation/widgets/creator_content_widgets.dart';
 import '../video_display.dart';
 import '../video_formatters.dart';
 
-/// Carte d'une vidéo dans « Mon contenu ».
+/// Carte d'une vidéo dans « Mes vidéos ».
 ///
 /// Le corps de la carte ouvre le détail ; le pied (interrupteur de
 /// publication, relance du traitement ou état en cours) est un bloc à part,
@@ -103,9 +103,9 @@ class _CardBody extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.body.copyWith(
                   color: AppColors.text1,
-                  fontSize: 13.5,
+                  fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  height: 18 / 13.5,
+                  height: 20 / 15,
                 ),
               ),
               const SizedBox(height: 5),
@@ -118,10 +118,7 @@ class _CardBody extends StatelessWidget {
                 _metaLine(),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.caption.copyWith(
-                  color: AppColors.text3,
-                  fontSize: 11.5,
-                ),
+                style: AppTextStyles.bodySm.copyWith(color: AppColors.text2),
               ),
             ],
           ),
@@ -169,10 +166,7 @@ class _CardFooter extends StatelessWidget {
                 video.isPublished
                     ? 'Visible dans le catalogue'
                     : 'Masquée du catalogue',
-                style: AppTextStyles.caption.copyWith(
-                  color: AppColors.text2,
-                  fontSize: 12,
-                ),
+                style: AppTextStyles.bodySm.copyWith(color: AppColors.text2),
               ),
             ),
             GnSwitch(
@@ -233,10 +227,7 @@ class _CardFooter extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: AppTextStyles.caption.copyWith(
-                color: color,
-                fontSize: 11.5,
-              ),
+              style: AppTextStyles.bodySm.copyWith(color: color),
             ),
           ),
         ],

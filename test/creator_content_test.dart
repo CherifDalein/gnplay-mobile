@@ -28,12 +28,12 @@ void main() {
     });
   });
 
-  testWidgets('la liste « Mon contenu » monte avec une vraie réponse', (
+  testWidgets('la liste « Mes vidéos » monte avec une vraie réponse', (
     tester,
   ) async {
     await tester.pumpWidget(_wrap(const VideosScreen()));
     await tester.pump();
-    expect(find.text('Mon contenu'), findsOneWidget);
+    expect(find.text('Mes vidéos'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.text('Nuits de Conakry — épisode 3'), findsOneWidget);
   });

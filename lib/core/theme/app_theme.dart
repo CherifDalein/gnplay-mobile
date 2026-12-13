@@ -260,7 +260,7 @@ class AppTextStyles {
 
   // --- Tailles récurrentes de la maquette, hors échelle de base ---
 
-  /// Titre d'écran principal (Mon contenu, Portefeuille, Profil) : Manrope 700 22.
+  /// Titre d'écran principal (Mes vidéos, Gains, Profil) : Manrope 700 22.
   static TextStyle screenTitle = GoogleFonts.manrope(
     fontSize: 22,
     height: 1.25,

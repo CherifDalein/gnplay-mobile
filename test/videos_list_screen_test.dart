@@ -69,7 +69,7 @@ void main() {
     testWidgets('titre, statut, prix, vues, revenu et durée', (tester) async {
       await open(tester);
 
-      expect(find.text('Mon contenu'), findsOneWidget);
+      expect(find.text('Mes vidéos'), findsOneWidget);
       expect(find.text('Marché Madina'), findsOneWidget);
       expect(find.text('En ligne'), findsOneWidget);
       expect(find.text('1 000 GNF · 1 240 vues · 8 500 GNF'), findsOneWidget);
@@ -238,12 +238,11 @@ void main() {
       expect(find.text('page /publish'), findsOneWidget);
     });
 
-    testWidgets('« Nouvelle vidéo » mène à /publish', (tester) async {
+    testWidgets('pas de second bouton Publier : le bouton central suffit', (
+      tester,
+    ) async {
       await open(tester);
-
-      await tester.tap(find.text('Nouvelle vidéo'));
-      await tester.pumpAndSettle();
-      expect(find.text('page /publish'), findsOneWidget);
+      expect(find.text('Nouvelle vidéo'), findsNothing);
     });
 
     testWidgets('premier chargement puis erreur et « Réessayer »', (
