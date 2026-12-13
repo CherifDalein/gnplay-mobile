@@ -120,7 +120,7 @@ void main() {
     }
 
     Future<void> openSheet(WidgetTester tester) async {
-      await tester.tap(find.byTooltip('Modifier le profil'));
+      await tester.tap(find.text('Informations personnelles'));
       await tester.pumpAndSettle();
     }
 
@@ -145,6 +145,23 @@ void main() {
       expect(find.text('Mariama Diallo'), findsOneWidget);
       expect(find.text('—'), findsNWidgets(2));
       expect(find.text('Se déconnecter'), findsOneWidget);
+    });
+
+    testWidgets('regroupé : mon compte, paramètres, pays et langue', (
+      tester,
+    ) async {
+      await open(tester);
+
+      expect(find.text('MON COMPTE'), findsOneWidget);
+      expect(find.text('PARAMÈTRES'), findsOneWidget);
+      expect(find.text('Informations personnelles'), findsOneWidget);
+      expect(find.text('Pays et langue'), findsOneWidget);
+      expect(find.text('Guinée · Français'), findsOneWidget);
+      expect(find.text('Appareils connectés'), findsOneWidget);
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.text('Réglages et sécurité'), findsOneWidget);
+      // L'ancien raccourci vers l'accueil n'est plus une ligne de réglage.
+      expect(find.text('Statistiques de la chaîne'), findsNothing);
     });
 
     testWidgets('nom trop court : message, aucun appel', (tester) async {

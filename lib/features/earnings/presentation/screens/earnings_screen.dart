@@ -96,12 +96,6 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                           ),
                         ),
                       ),
-                    const SizedBox(height: AppSpacing.x2),
-                    GnButton(
-                      label: 'Recharger mon portefeuille',
-                      variant: GnButtonVariant.ghost,
-                      onPressed: () => showTopupSheet(context),
-                    ),
                   ],
                   loading: () => const [GnLoadingState(topPadding: 40)],
                   error: (error, _) => [
@@ -111,6 +105,13 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                       onRetry: () => ref.invalidate(creatorDashboardProvider),
                     ),
                   ],
+                ),
+                // La recharge ne dépend pas du chargement des soldes.
+                const SizedBox(height: AppSpacing.x2),
+                GnButton(
+                  label: 'Recharger mon portefeuille',
+                  variant: GnButtonVariant.ghost,
+                  onPressed: () => showTopupSheet(context),
                 ),
                 const SizedBox(height: 24),
                 Text(

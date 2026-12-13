@@ -261,15 +261,15 @@ class _NotificationRow extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         notification.body!,
-                        style: AppTextStyles.caption.copyWith(
-                          color: AppColors.text3,
+                        style: AppTextStyles.bodySm.copyWith(
+                          color: AppColors.text2,
                         ),
                       ),
                     ],
                     const SizedBox(height: 5),
                     Text(
                       relativeTimeFr(notification.createdAt),
-                      style: AppTextStyles.micro.copyWith(
+                      style: AppTextStyles.bodySm.copyWith(
                         color: AppColors.text3,
                       ),
                     ),
