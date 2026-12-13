@@ -45,6 +45,8 @@ class _CreatorDashboardScreenState
   ValueListenable<bool>? _tabActive;
   bool _wasActive = true;
   bool _pulling = false;
+  // Actualisation automatique au retour sur l'onglet : aucun indicateur.
+  bool _silent = false;
   DateTime _lastRefresh = DateTime.now();
 
   @override
@@ -78,7 +80,10 @@ class _CreatorDashboardScreenState
       final recent =
           DateTime.now().difference(_lastRefresh) < widget.minRefreshInterval;
       if (recent || ref.read(creatorDashboardProvider).isLoading) return;
-      _reload();
+      _silent = true;
+      _reload().whenComplete(() {
+        if (mounted) setState(() => _silent = false);
+      });
     });
   }
 
@@ -112,7 +117,8 @@ class _CreatorDashboardScreenState
     final state = ref.watch(creatorDashboardProvider);
     final dashboard = state.valueOrNull;
     // Indicateur discret ; le RefreshIndicator a déjà le sien au tirage.
-    final refreshing = dashboard != null && state.isLoading && !_pulling;
+    final refreshing =
+        dashboard != null && state.isLoading && !_pulling && !_silent;
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,

@@ -50,6 +50,8 @@ class _VideosScreenState extends ConsumerState<VideosScreen>
   VideoFilter _filter = VideoFilter.all;
   String _query = '';
   bool _pulling = false;
+  // Actualisation automatique au retour sur l'onglet : aucun indicateur.
+  bool _silent = false;
   DateTime _lastRefresh = DateTime.now();
   late final RefreshPoller _poller = RefreshPoller(
     interval: widget.pollInterval,
@@ -100,7 +102,10 @@ class _VideosScreenState extends ConsumerState<VideosScreen>
       final recent =
           DateTime.now().difference(_lastRefresh) < widget.minRefreshInterval;
       if (recent || ref.read(creatorVideosProvider).isLoading) return;
-      _reload();
+      _silent = true;
+      _reload().whenComplete(() {
+        if (mounted) setState(() => _silent = false);
+      });
     });
   }
 
@@ -138,7 +143,8 @@ class _VideosScreenState extends ConsumerState<VideosScreen>
     final state = ref.watch(creatorVideosProvider);
     final videos = state.valueOrNull;
     // Indicateur discret ; le RefreshIndicator a déjà le sien au tirage.
-    final refreshing = videos != null && state.isLoading && !_pulling;
+    final refreshing =
+        videos != null && state.isLoading && !_pulling && !_silent;
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
