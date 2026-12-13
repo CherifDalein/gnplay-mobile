@@ -240,9 +240,10 @@ class _BalanceBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GnCard(
-      radius: AppRadii.r18,
-      padding: const EdgeInsets.all(AppSpacing.x5),
+    // Pas de carte : libellé, montant dominant, puis deux lignes de détail
+    // séparées par un filet.
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.x2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -265,13 +266,14 @@ class _BalanceBlock extends StatelessWidget {
                   ),
                   style: AppTextStyles.displayLg.copyWith(
                     color: AppColors.text1,
-                    fontSize: 36,
+                    fontSize: 52,
+                    height: 1.05,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.x2),
                 Text(
                   currency,
-                  style: AppTextStyles.heading.copyWith(color: AppColors.text2),
+                  style: AppTextStyles.title.copyWith(color: AppColors.text2),
                 ),
               ],
             ),
@@ -344,42 +346,30 @@ class _LedgerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = _colorsFor(entry);
+    // Une ligne de relevé : nature et date à gauche, montant signé à droite.
+    // Le signe (+ / −) porte l'information, la couleur ne fait que l'appuyer.
+    final credit = entry.amount >= 0;
+    final amountColor = switch (entry.kind) {
+      WalletLedgerKind.sale || WalletLedgerKind.refund => AppColors.success,
+      _ => credit ? AppColors.success : AppColors.text1,
+    };
 
     return InkWell(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 2),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 2),
         decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.surface1)),
+          border: Border(bottom: BorderSide(color: AppColors.border1)),
         ),
         child: Row(
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.background,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: GnLineIcon(
-                entry.amount >= 0
-                    ? GnLineIconData.arrowDown
-                    : GnLineIconData.arrowUp,
-                color: colors.foreground,
-                size: 16,
-                strokeWidth: 2,
-              ),
-            ),
-            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     entry.label,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.label.copyWith(
                       color: AppColors.text1,
@@ -404,52 +394,24 @@ class _LedgerTile extends StatelessWidget {
             Text(
               formatSignedAmount(entry.amount),
               style: AppTextStyles.display(
-                color: colors.foreground,
-                size: 14,
+                color: amountColor,
+                size: 15,
                 weight: FontWeight.w700,
               ),
             ),
+            if (onTap != null) ...[
+              const SizedBox(width: 4),
+              const GnLineIcon(
+                GnLineIconData.chevronRight,
+                size: 16,
+                color: AppColors.text3,
+              ),
+            ],
           ],
         ),
       ),
     );
   }
-
-  _LedgerColors _colorsFor(WalletLedgerEntry entry) {
-    return switch (entry.kind) {
-      WalletLedgerKind.sale => const _LedgerColors(
-        background: AppColors.successBg,
-        foreground: AppColors.success,
-      ),
-      WalletLedgerKind.payout => const _LedgerColors(
-        background: AppColors.surfaceNeutral,
-        foreground: AppColors.text1,
-      ),
-      WalletLedgerKind.topup => const _LedgerColors(
-        background: AppColors.infoBg,
-        foreground: AppColors.info,
-      ),
-      WalletLedgerKind.purchase => const _LedgerColors(
-        background: AppColors.surfaceNeutral,
-        foreground: AppColors.text2,
-      ),
-      WalletLedgerKind.refund => const _LedgerColors(
-        background: AppColors.warningBg,
-        foreground: AppColors.warning,
-      ),
-      WalletLedgerKind.neutral => const _LedgerColors(
-        background: AppColors.surfaceNeutral,
-        foreground: AppColors.text2,
-      ),
-    };
-  }
-}
-
-class _LedgerColors {
-  const _LedgerColors({required this.background, required this.foreground});
-
-  final Color background;
-  final Color foreground;
 }
 
 class _LoadMore extends StatelessWidget {
@@ -531,7 +493,7 @@ class _PayoutTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 2),
         decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.surface1)),
+          border: Border(bottom: BorderSide(color: AppColors.border1)),
         ),
         child: Row(
           children: [
