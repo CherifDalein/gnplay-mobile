@@ -8,11 +8,13 @@ import '../../../creator/presentation/widgets/creator_content_widgets.dart';
 import '../video_display.dart';
 import '../video_formatters.dart';
 
-/// Carte d'une vidéo dans « Mes vidéos ».
+/// Une vidéo dans « Mes vidéos » : une miniature pleine largeur, puis le
+/// titre, l'état et les chiffres. Sans cadre : la miniature est l'élément
+/// visuel, comme dans un catalogue.
 ///
-/// Le corps de la carte ouvre le détail ; le pied (interrupteur de
-/// publication, relance du traitement ou état en cours) est un bloc à part,
-/// pour qu'un toucher sur l'interrupteur n'ouvre jamais le détail.
+/// Le corps ouvre le détail ; le pied (interrupteur de publication, relance
+/// du traitement ou état en cours) est un bloc à part, pour qu'un toucher sur
+/// l'interrupteur n'ouvre jamais le détail.
 class VideoCard extends StatelessWidget {
   const VideoCard({
     super.key,
@@ -38,35 +40,21 @@ class VideoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.surface1,
-        borderRadius: BorderRadius.circular(AppRadii.r13),
-        border: Border.all(color: AppColors.border1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadii.r13),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onOpen,
-              child: Padding(
-                padding: const EdgeInsets.all(11),
-                child: _CardBody(video: video, currency: currency),
-              ),
-            ),
-          ),
-          _CardFooter(
-            video: video,
-            busy: busy,
-            onTogglePublish: onTogglePublish,
-            onRetryProcessing: onRetryProcessing,
-          ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: onOpen,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          child: _CardBody(video: video, currency: currency),
+        ),
+        _CardFooter(
+          video: video,
+          busy: busy,
+          onTogglePublish: onTogglePublish,
+          onRetryProcessing: onRetryProcessing,
+        ),
+      ],
     );
   }
 }
@@ -83,45 +71,38 @@ class _CardBody extends StatelessWidget {
         ? null
         : formatPlayerTime(Duration(seconds: video.duration));
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GnVideoThumbnail(
-          url: video.thumbnailUrl,
-          width: 104,
-          height: 66,
-          durationLabel: duration,
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                video.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.body.copyWith(
-                  color: AppColors.text1,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  height: 20 / 15,
-                ),
-              ),
-              const SizedBox(height: 5),
-              GnStatusPill(
-                label: video.statusLabel,
-                tone: videoStatusTone(video),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _metaLine(),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.bodySm.copyWith(color: AppColors.text2),
-              ),
-            ],
+        AspectRatio(
+          aspectRatio: 16 / 9,
+          child: GnVideoThumbnail(
+            url: video.thumbnailUrl,
+            durationLabel: duration,
           ),
+        ),
+        const SizedBox(height: AppSpacing.x3),
+        Text(
+          video.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.heading.copyWith(color: AppColors.text1),
+        ),
+        const SizedBox(height: AppSpacing.x2),
+        Wrap(
+          spacing: AppSpacing.x3,
+          runSpacing: AppSpacing.x1,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            GnStatusPill(
+              label: video.statusLabel,
+              tone: videoStatusTone(video),
+            ),
+            Text(
+              _metaLine(),
+              style: AppTextStyles.bodySm.copyWith(color: AppColors.text2),
+            ),
+          ],
         ),
       ],
     );
@@ -243,16 +224,11 @@ class _FooterFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.border2)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Align(alignment: Alignment.centerLeft, child: child),
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.x1),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Align(alignment: Alignment.centerLeft, child: child),
       ),
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -250,7 +252,11 @@ class _VideoPreviewHeroState extends ConsumerState<VideoPreviewHero>
         final ratio = showPlayer
             ? _aspectRatio(controller!).clamp(0.8, 16 / 9)
             : 16 / 9;
-        final height = widget.height ?? constraints.maxWidth / ratio;
+        // Un aperçu portrait ne doit pas repousser le titre hors de l'écran :
+        // sa hauteur est plafonnée à 45 % de celle de l'écran.
+        final cap = MediaQuery.sizeOf(context).height * 0.45;
+        final height =
+            widget.height ?? math.min(constraints.maxWidth / ratio, cap);
         return AnimatedSize(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,

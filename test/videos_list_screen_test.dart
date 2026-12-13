@@ -190,6 +190,20 @@ void main() {
       expect(find.text('2 vidéos'), findsOneWidget);
     });
 
+    testWidgets('peu de vidéos : ni recherche ni filtres', (tester) async {
+      final api = VideosApi(
+        videos: [
+          videoJson('v1', 'Une'),
+          videoJson('v2', 'Deux', published: false),
+        ],
+      );
+      await open(tester, api: api);
+
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(GnChip), findsNothing);
+      expect(find.text('2 vidéos'), findsOneWidget);
+    });
+
     testWidgets('recherche sans casse ni accents, titre ou description', (
       tester,
     ) async {
