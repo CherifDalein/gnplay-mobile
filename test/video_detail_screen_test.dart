@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gnplay/features/videos/presentation/widgets/video_preview_hero.dart';
 import 'package:gnplay/features/videos/presentation/playback_signal.dart';
 import 'package:gnplay/features/creator/presentation/providers/creator_content_provider.dart';
 import 'package:go_router/go_router.dart';
@@ -263,6 +264,16 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     },
   );
+
+  testWidgets('la zone du lecteur occupe toute la largeur au ratio 16:9', (
+    tester,
+  ) async {
+    final api = readyApi(preview: _previewUrl);
+    await openDetail(tester, api);
+    final size = tester.getSize(find.byType(VideoPreviewHero));
+    expect(size.width, 360);
+    expect(size.height, closeTo(360 / (16 / 9), 1));
+  });
 
   group('aperçu', () {
     testWidgets(

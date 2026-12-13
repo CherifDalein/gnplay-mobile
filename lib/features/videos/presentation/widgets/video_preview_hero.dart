@@ -40,7 +40,7 @@ class VideoPreviewHero extends ConsumerStatefulWidget {
     this.generation = PreviewGenerationPhase.idle,
     this.generationMessage,
     this.onGenerate,
-    this.height = 212,
+    this.height,
   });
 
   final VideoWithStats video;
@@ -52,7 +52,10 @@ class VideoPreviewHero extends ConsumerStatefulWidget {
 
   /// Lance la génération de l'aperçu ; `null` masque le bouton.
   final VoidCallback? onGenerate;
-  final double height;
+
+  /// Hauteur imposée ; sans valeur, la zone prend le ratio réel de la vidéo
+  /// (entre 4:5 et 16:9) sur toute la largeur.
+  final double? height;
 
   @override
   ConsumerState<VideoPreviewHero> createState() => _VideoPreviewHeroState();
@@ -242,160 +245,175 @@ class _VideoPreviewHeroState extends ConsumerState<VideoPreviewHero>
         _started && !_failed && (controller?.value.isBuffering ?? false);
     final showPlayer = _hasPreview && _started && !_failed;
 
-    return SizedBox(
-      height: widget.height,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (showPlayer)
-            ColoredBox(
-              color: Colors.black,
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: _aspectRatio(controller!),
-                  child: VideoPlayer(controller),
-                ),
-              ),
-            )
-          else
-            GnVideoThumbnail(url: video.thumbnailUrl, label: ''),
-          if (!showPlayer)
-            ColoredBox(color: Colors.black.withValues(alpha: 0.3)),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.black.withValues(alpha: 0.35),
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: 0.4),
-                ],
-              ),
-            ),
-          ),
-          if (showPlayer)
-            // Toucher l'aperçu le met en pause ou le relance.
-            Positioned.fill(
-              child: Semantics(
-                button: true,
-                label: playing ? 'Mettre l’aperçu en pause' : 'Lire l’aperçu',
-                child: GestureDetector(
-                  key: const Key('preview-toggle'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _togglePlayback,
-                  child: Center(
-                    child: AnimatedOpacity(
-                      opacity: playing || buffering ? 0 : 1,
-                      duration: const Duration(milliseconds: 160),
-                      child: const _CircleBadge(
-                        size: 56,
-                        child: GnLineIcon(
-                          GnLineIconData.play,
-                          size: 26,
-                          color: AppColors.text1,
-                          filled: true,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          if (_hasPreview && _initializing)
-            const Center(child: _Spinner())
-          else if (buffering)
-            const Center(child: _Spinner()),
-          if (_hasPreview && _failed) _PreviewError(onRetry: _retry),
-          if (!_hasPreview)
-            _NoPreview(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final ratio = showPlayer
+            ? _aspectRatio(controller!).clamp(0.8, 16 / 9)
+            : 16 / 9;
+        final height = widget.height ?? constraints.maxWidth / ratio;
+        return AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            height: height,
+            child: _buildStack(
               video: video,
-              phase: widget.generation,
-              message: widget.generationMessage,
-              onGenerate: video.isReady ? widget.onGenerate : null,
-            ),
-          Positioned(
-            top: 6,
-            left: 8,
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                color: AppColors.overlay55,
-                shape: BoxShape.circle,
-              ),
-              child: GnBackButton(
-                color: AppColors.text1,
-                onPressed: widget.onBack,
-              ),
+              controller: controller,
+              playing: playing,
+              buffering: buffering,
+              showPlayer: showPlayer,
             ),
           ),
-          if (_hasPreview)
-            Positioned(
-              top: 14,
-              right: 16,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppColors.overlay60,
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  border: Border.all(
-                    color: AppColors.text1.withValues(alpha: 0.2),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    'Aperçu 15 s',
-                    style: AppTextStyles.micro.copyWith(
-                      color: AppColors.text1,
-                      fontSize: 10.5,
-                    ),
-                  ),
-                ),
+        );
+      },
+    );
+  }
+
+  Widget _buildStack({
+    required VideoWithStats video,
+    required VideoPlayerController? controller,
+    required bool playing,
+    required bool buffering,
+    required bool showPlayer,
+  }) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (showPlayer)
+          ColoredBox(
+            color: Colors.black,
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: _aspectRatio(controller!),
+                child: VideoPlayer(controller),
               ),
             ),
-          if (showPlayer)
-            Positioned(
-              bottom: 6,
-              right: 6,
-              child: Semantics(
-                button: true,
-                label: _muted ? 'Activer le son' : 'Couper le son',
-                excludeSemantics: true,
-                onTap: _toggleMute,
-                child: InkResponse(
-                  key: const Key('preview-mute'),
-                  onTap: _toggleMute,
-                  radius: 24,
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Center(
-                      child: _CircleBadge(
-                        size: 30,
-                        child: GnLineIcon(
-                          _muted
-                              ? GnLineIconData.volumeOff
-                              : GnLineIconData.volume,
-                          size: 16,
-                          color: AppColors.text1,
-                        ),
+          )
+        else
+          GnVideoThumbnail(url: video.thumbnailUrl, label: ''),
+        if (!showPlayer) ColoredBox(color: Colors.black.withValues(alpha: 0.3)),
+        if (showPlayer)
+          // Toucher l'aperçu le met en pause ou le relance.
+          Positioned.fill(
+            child: Semantics(
+              button: true,
+              label: playing ? 'Mettre l’aperçu en pause' : 'Lire l’aperçu',
+              child: GestureDetector(
+                key: const Key('preview-toggle'),
+                behavior: HitTestBehavior.opaque,
+                onTap: _togglePlayback,
+                child: Center(
+                  child: AnimatedOpacity(
+                    opacity: playing || buffering ? 0 : 1,
+                    duration: const Duration(milliseconds: 160),
+                    child: const _CircleBadge(
+                      size: 56,
+                      child: GnLineIcon(
+                        GnLineIconData.play,
+                        size: 26,
+                        color: AppColors.text1,
+                        filled: true,
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          if (showPlayer)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _PreviewProgress(controller: controller!),
+          ),
+        if (_hasPreview && _initializing)
+          const Center(child: _Spinner())
+        else if (buffering)
+          const Center(child: _Spinner()),
+        if (_hasPreview && _failed) _PreviewError(onRetry: _retry),
+        if (!_hasPreview)
+          _NoPreview(
+            video: video,
+            phase: widget.generation,
+            message: widget.generationMessage,
+            onGenerate: video.isReady ? widget.onGenerate : null,
+          ),
+        Positioned(
+          top: 6,
+          left: 8,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              color: AppColors.overlay55,
+              shape: BoxShape.circle,
             ),
-        ],
-      ),
+            child: GnBackButton(
+              color: AppColors.text1,
+              onPressed: widget.onBack,
+            ),
+          ),
+        ),
+        if (_hasPreview)
+          Positioned(
+            top: 14,
+            right: 16,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppColors.overlay60,
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                border: Border.all(
+                  color: AppColors.text1.withValues(alpha: 0.2),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                child: Text(
+                  'Aperçu 15 s',
+                  style: AppTextStyles.micro.copyWith(
+                    color: AppColors.text1,
+                    fontSize: 10.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (showPlayer)
+          Positioned(
+            bottom: 6,
+            right: 6,
+            child: Semantics(
+              button: true,
+              label: _muted ? 'Activer le son' : 'Couper le son',
+              excludeSemantics: true,
+              onTap: _toggleMute,
+              child: InkResponse(
+                key: const Key('preview-mute'),
+                onTap: _toggleMute,
+                radius: 24,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Center(
+                    child: _CircleBadge(
+                      size: 30,
+                      child: GnLineIcon(
+                        _muted
+                            ? GnLineIconData.volumeOff
+                            : GnLineIconData.volume,
+                        size: 16,
+                        color: AppColors.text1,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (showPlayer)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _PreviewProgress(controller: controller!),
+          ),
+      ],
     );
   }
 

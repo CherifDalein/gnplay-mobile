@@ -35,7 +35,7 @@ UserRead testUser({String phone = '+224621458807'}) => UserRead.fromJson({
 void usePhoneScreen(
   WidgetTester tester, {
   double width = 360,
-  double height = 900,
+  double height = 1400,
 }) {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
