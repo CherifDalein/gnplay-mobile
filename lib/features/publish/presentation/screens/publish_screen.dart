@@ -463,13 +463,13 @@ class _FileStep extends StatelessWidget {
                   ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
-                    vertical: 34,
+                    vertical: 52,
                   ),
                   child: Column(
                     children: [
                       Container(
-                        width: 56,
-                        height: 56,
+                        width: 68,
+                        height: 68,
                         alignment: Alignment.center,
                         decoration: const BoxDecoration(
                           color: AppColors.accentTint12,
@@ -484,28 +484,25 @@ class _FileStep extends StatelessWidget {
                                 ),
                               )
                             : const GnLineIcon(
-                                GnLineIconData.play,
+                                GnLineIconData.upload,
                                 color: AppColors.accent500,
-                                size: 24,
-                                filled: true,
+                                size: 30,
+                                strokeWidth: 2,
                               ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 18),
                       Text(
                         file == null ? 'Choisir une vidéo' : 'Changer de vidéo',
-                        style: AppTextStyles.label.copyWith(
+                        style: AppTextStyles.heading.copyWith(
                           color: AppColors.text1,
-                          fontSize: 14,
                         ),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         'MP4 ou MOV · l’envoi reprend\nautomatiquement s’il est interrompu',
                         textAlign: TextAlign.center,
-                        style: AppTextStyles.caption.copyWith(
-                          color: AppColors.text3,
-                          fontSize: 13,
-                          height: 17 / 11.5,
+                        style: AppTextStyles.bodySm.copyWith(
+                          color: AppColors.text2,
                         ),
                       ),
                     ],
