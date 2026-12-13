@@ -33,7 +33,7 @@ void main() {
     await tester.pumpWidget(_wrap(const CreatorDashboardScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('SOLDE RETIRABLE'), findsOneWidget);
+    expect(find.text('Solde disponible'), findsOneWidget);
     expect(find.text('Mariama Diallo'), findsOneWidget);
     expect(find.text('Marché Madina'), findsOneWidget);
     expect(find.text('3'), findsOneWidget); // badge notifications non lues

@@ -156,7 +156,12 @@ class _CreatorDashboardScreenState
     if (dashboard != null) {
       return [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.x5,
+            AppSpacing.x4,
+            AppSpacing.x5,
+            AppSpacing.x7,
+          ),
           sliver: SliverToBoxAdapter(
             child: _DashboardContent(
               dashboard: dashboard,
@@ -236,55 +241,58 @@ class _DashboardContent extends ConsumerWidget {
         Row(
           children: [
             CreatorAvatar(initials: user.initials, imageUrl: user.avatar),
-            const SizedBox(width: 11),
+            const SizedBox(width: AppSpacing.x3),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    user.fullName,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.body.copyWith(
-                      color: AppColors.text1,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w600,
-                      height: 1.2,
+                    'Bonjour',
+                    style: AppTextStyles.bodySm.copyWith(
+                      color: AppColors.text2,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  const GnStatusPill(
-                    label: 'CRÉATEUR',
-                    tone: GnStatusTone.brand,
+                  Text(
+                    user.fullName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.heading.copyWith(
+                      color: AppColors.text1,
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.x3),
             NotificationBell(
               unreadCount: unread,
               onPressed: () => context.push('/notifications'),
             ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.x5),
         DashboardBalanceCard(
           withdrawableBalance: dashboard.withdrawableBalance,
-          walletBalance: dashboard.walletBalance,
           revenueThisMonth: dashboard.analytics.revenueThisMonth,
           currency: currency,
           onWithdraw: () => context.push('/payout'),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpacing.x4),
+        // Action principale de l'écran : publier.
+        GnButton(
+          label: 'Publier une vidéo',
+          icon: const GnLineIcon(GnLineIconData.plus),
+          onPressed: () => context.go('/publish'),
+        ),
+        const SizedBox(height: AppSpacing.x6),
         DashboardStatsGrid(analytics: dashboard.analytics),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpacing.x6),
         DashboardTopVideos(
           videos: dashboard.topVideos,
           currency: currency,
           onSeeAll: () => context.go('/videos'),
           // `push` : on garde l'onglet Accueil dessous et le retour y ramène.
           onOpenVideo: (video) => context.push('/videos/${video.videoId}'),
-          onPublish: () => context.go('/publish'),
         ),
       ],
     );
