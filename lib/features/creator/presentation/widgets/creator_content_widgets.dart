@@ -318,8 +318,8 @@ class GnAsyncError extends StatelessWidget {
               color: AppColors.dangerBg,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.wifi_off_rounded,
+            child: const GnLineIcon(
+              GnLineIconData.wifiOff,
               color: AppColors.danger,
               size: 26,
             ),
