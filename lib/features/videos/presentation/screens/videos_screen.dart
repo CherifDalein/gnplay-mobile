@@ -16,6 +16,9 @@ import '../video_filter.dart';
 import '../video_polling.dart';
 import '../widgets/video_card.dart';
 
+/// Nombre de vidéos à partir duquel la recherche et les filtres apparaissent.
+const int videoToolsThreshold = 4;
+
 /// Onglet « Mes vidéos » : toutes les vidéos du créateur.
 ///
 /// Le contenu déjà chargé reste à l'écran pendant un rafraîchissement (tirer
@@ -26,9 +29,6 @@ import '../widgets/video_card.dart';
 /// Tant qu'une vidéo est en traitement ET que l'onglet est visible, la liste
 /// se recharge toute seule ; le sondage s'arrête dès que l'une de ces deux
 /// conditions tombe.
-/// Nombre de vidéos à partir duquel la recherche et les filtres apparaissent.
-const int videoToolsThreshold = 4;
-
 class VideosScreen extends ConsumerStatefulWidget {
   const VideosScreen({
     super.key,
