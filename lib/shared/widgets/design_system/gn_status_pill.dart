@@ -75,7 +75,7 @@ class GnStatusPill extends StatelessWidget {
         foreground: AppColors.text2,
       ),
       GnStatusTone.brand => const _StatusColors(
-        background: AppColors.brandTint22,
+        background: AppColors.accentTint20,
         foreground: AppColors.accent300,
       ),
     };

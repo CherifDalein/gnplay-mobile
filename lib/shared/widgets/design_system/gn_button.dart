@@ -85,7 +85,7 @@ class _GnButtonState extends State<GnButton> {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    // Sora via google_fonts : `fontFamily: 'Sora'` ne résout pas.
+                    // Police via google_fonts : `fontFamily: 'Manrope'` ne résout pas.
                     style: AppTextStyles.display(
                       size: metrics.fontSize,
                       weight: FontWeight.w700,
@@ -129,8 +129,8 @@ class _GnButtonState extends State<GnButton> {
   _ButtonMetrics _metricsFor(GnButtonSize size) {
     return switch (size) {
       GnButtonSize.sm => const _ButtonMetrics(
-        height: 40,
-        fontSize: 12.5,
+        height: 44,
+        fontSize: 14,
         horizontal: 14,
       ),
       GnButtonSize.md => const _ButtonMetrics(
@@ -164,14 +164,13 @@ class _GnButtonState extends State<GnButton> {
         foreground: AppColors.textInverse,
       ),
       GnButtonVariant.secondary => const _ButtonColors(
-        background: Colors.transparent,
-        foreground: AppColors.text1,
-        borderColor: AppColors.brand700,
-      ),
-      GnButtonVariant.ghost => const _ButtonColors(
-        background: AppColors.surface1,
+        background: AppColors.surface3,
         foreground: AppColors.text1,
         borderColor: AppColors.border1,
+      ),
+      GnButtonVariant.ghost => const _ButtonColors(
+        background: Colors.transparent,
+        foreground: AppColors.text1,
       ),
       GnButtonVariant.danger => const _ButtonColors(
         background: Colors.transparent,

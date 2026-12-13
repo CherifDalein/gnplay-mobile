@@ -54,18 +54,12 @@ class _Initials extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.brand800, AppColors.brand500],
-        ),
-      ),
+      decoration: const BoxDecoration(color: AppColors.surface3),
       child: Center(
         child: Text(
           initials,
           style: AppTextStyles.display(
-            color: AppColors.text1,
+            color: AppColors.accent500,
             size: size * 0.36,
           ),
         ),

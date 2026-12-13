@@ -347,7 +347,7 @@ class _Avatar extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: AppGradients.brand,
+              color: AppColors.surface3,
               image: user.avatar == null || user.avatar!.isEmpty
                   ? null
                   : DecorationImage(

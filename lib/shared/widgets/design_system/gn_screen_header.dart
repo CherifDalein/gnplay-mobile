@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import 'gn_back_button.dart';
 
-/// En-tête d'écran : retour optionnel, titre (Sora 700 17), sous-titre
+/// En-tête d'écran : retour optionnel, titre (Manrope 700 17), sous-titre
 /// optionnel et actions à droite.
 ///
 /// ```dart

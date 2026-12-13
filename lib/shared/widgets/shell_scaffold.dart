@@ -21,7 +21,11 @@ class ShellScaffold extends StatelessWidget {
       label: 'Vidéos',
     ),
     GnBottomNavItem(
-      icon: GnLineIcon(GnLineIconData.plus, color: AppColors.text1, size: 24),
+      icon: GnLineIcon(
+        GnLineIconData.plus,
+        color: AppColors.textInverse,
+        size: 24,
+      ),
       label: 'Publier',
       isFab: true,
     ),

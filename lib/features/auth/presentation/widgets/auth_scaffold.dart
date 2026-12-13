@@ -60,7 +60,7 @@ class AuthScaffold extends StatelessWidget {
   }
 }
 
-/// Titre (Sora 24) et sous-titre d'un écran d'authentification.
+/// Titre (Manrope 24) et sous-titre d'un écran d'authentification.
 class AuthHeading extends StatelessWidget {
   const AuthHeading({super.key, required this.title, this.subtitle});
 

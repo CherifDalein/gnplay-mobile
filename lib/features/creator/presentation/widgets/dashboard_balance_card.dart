@@ -29,7 +29,8 @@ class DashboardBalanceCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: AppGradients.brand,
+        color: AppColors.surface1,
+        border: Border.all(color: AppColors.border1),
         borderRadius: BorderRadius.circular(AppRadii.r18),
       ),
       child: Stack(

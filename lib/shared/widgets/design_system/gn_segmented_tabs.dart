@@ -14,7 +14,7 @@ class GnSegmentedTab<T> {
 }
 
 /// Onglets segmentés de la maquette (« Vidéos / Séries ») : conteneur
-/// `surface2` bordé, rayon 12, segment actif `brand600`.
+/// `surface2` bordé, rayon 12, segment actif `accent500`.
 ///
 /// ```dart
 /// GnSegmentedTabs<String>(
@@ -84,7 +84,7 @@ class _Segment<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = selected ? AppColors.text1 : AppColors.fgMuted;
+    final foreground = selected ? AppColors.textInverse : AppColors.fgMuted;
 
     // Zone tactile de 44 px ; le segment visible en fait 36 (marge de 4 px).
     return Semantics(
@@ -103,7 +103,7 @@ class _Segment<T> extends StatelessWidget {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
               decoration: BoxDecoration(
-                color: selected ? AppColors.brand600 : Colors.transparent,
+                color: selected ? AppColors.accent500 : Colors.transparent,
                 borderRadius: BorderRadius.circular(AppRadii.sm),
               ),
               alignment: Alignment.center,

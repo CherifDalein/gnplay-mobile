@@ -29,7 +29,7 @@ InputDecoration authInputDecoration({
     border: border(AppColors.border1),
     enabledBorder: border(AppColors.border1),
     disabledBorder: border(AppColors.border2),
-    focusedBorder: border(AppColors.brand700),
+    focusedBorder: border(AppColors.accent500),
     errorBorder: border(AppColors.danger),
     focusedErrorBorder: border(AppColors.danger),
   );

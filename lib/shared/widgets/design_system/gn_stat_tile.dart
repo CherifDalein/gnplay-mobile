@@ -27,7 +27,7 @@ class GnStatTile extends StatelessWidget {
               width: 26,
               height: 26,
               decoration: BoxDecoration(
-                color: AppColors.brandTint18,
+                color: AppColors.accentTint18,
                 borderRadius: BorderRadius.circular(AppRadii.xs),
               ),
               child: Center(
