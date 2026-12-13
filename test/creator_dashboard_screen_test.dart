@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gnplay/features/creator/presentation/providers/creator_dashboard_provider.dart';
 import 'package:gnplay/features/creator/presentation/widgets/creator_avatar.dart';
+import 'package:gnplay/features/creator/presentation/widgets/creator_content_widgets.dart';
 import 'package:gnplay/shared/widgets/design_system/gn_design_system.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -143,7 +144,15 @@ void main() {
       await open(tester, api: api);
 
       expect(find.text('Marché Madina'), findsOneWidget);
-      expect(find.text('miniature'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(GnVideoThumbnail),
+          matching: find.byWidgetPredicate(
+            (w) => w is GnLineIcon && w.icon == GnLineIconData.play,
+          ),
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
   });

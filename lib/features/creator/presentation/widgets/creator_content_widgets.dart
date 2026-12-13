@@ -35,19 +35,27 @@ class GnVideoThumbnail extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (url == null || url!.isEmpty)
-              _StripedPlaceholder(label: label)
+              _ThumbnailFallback(label: label)
             else
               Image.network(
                 url!,
                 fit: BoxFit.cover,
+                frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                  if (wasSynchronouslyLoaded) return child;
+                  return AnimatedOpacity(
+                    opacity: frame == null ? 0 : 1,
+                    duration: const Duration(milliseconds: 180),
+                    child: child,
+                  );
+                },
                 loadingBuilder: (context, child, progress) {
                   if (progress == null) {
                     return child;
                   }
-                  return _StripedPlaceholder(label: label);
+                  return _ThumbnailFallback(label: label);
                 },
                 errorBuilder: (context, error, stackTrace) =>
-                    _StripedPlaceholder(label: label),
+                    _ThumbnailFallback(label: label),
               ),
             if (durationLabel != null)
               Positioned(
@@ -358,56 +366,42 @@ class GnAsyncError extends StatelessWidget {
   }
 }
 
-class _StripedPlaceholder extends StatelessWidget {
-  const _StripedPlaceholder({required this.label});
+/// Repli de la miniature (image absente, en cours de chargement ou en
+/// erreur) : surface unie avec une icône de lecture, lisible même à petite
+/// taille. Le libellé n'est lu que par les lecteurs d'écran.
+class _ThumbnailFallback extends StatelessWidget {
+  const _ThumbnailFallback({required this.label});
 
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.surface2,
-        border: Border.all(color: AppColors.border1),
-      ),
-      child: CustomPaint(
-        painter: const _StripePainter(),
-        child: Center(
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.micro.copyWith(
-              color: AppColors.text3,
-              fontFamily: AppFonts.mono,
-              fontSize: 7.5,
-              fontWeight: FontWeight.w500,
-            ),
+    return Semantics(
+      label: label,
+      image: true,
+      child: ExcludeSemantics(
+        child: ColoredBox(
+          color: AppColors.surface3,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final smallest = constraints.biggest.shortestSide;
+              final size = smallest.isFinite
+                  ? (smallest * 0.38).clamp(18.0, 40.0)
+                  : 28.0;
+              return Center(
+                child: GnLineIcon(
+                  GnLineIconData.play,
+                  size: size,
+                  color: AppColors.text3,
+                  filled: true,
+                ),
+              );
+            },
           ),
         ),
       ),
     );
   }
-}
-
-class _StripePainter extends CustomPainter {
-  const _StripePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFF1A0C12);
-    for (var x = -size.height; x < size.width; x += 12) {
-      final path = Path()
-        ..moveTo(x, size.height)
-        ..lineTo(x + 6, size.height)
-        ..lineTo(x + size.height + 6, 0)
-        ..lineTo(x + size.height, 0)
-        ..close();
-      canvas.drawPath(path, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _RingPainter extends CustomPainter {
